@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Щиток · Квартира 47</title>
-<meta name="claude:search" content="Щиток — хоррор-игра от первого лица про тёмную квартиру 47. Игрок включает лампы, следит за нагрузкой на электрощиток и удерживает взглядом мимика, который ползает по стенам и потолку. Мрачная 3D-графика: старые обои, паркет, торшеры. Есть версия для компьютера и версия для телефона с сенсорным управлением. First-person horror game.">
+<meta name="claude:search" content="Щиток — хоррор-игра от первого лица про тёмную квартиру 47. Игрок включает лампы, следит за нагрузкой на электрощиток и удерживает взглядом Жильца — существо, которое ползает по стенам и потолку. Мрачная 3D-графика: старые обои, паркет, торшеры. Есть версия для компьютера и версия для телефона с сенсорным управлением. First-person horror game.">
 <style>
 :root{color-scheme:dark;--ivory:#f1e6cf;--amber:#ecb073;--muted:#c6beb0;--red:#f78266;--ok:#9bcabd;--mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;--serif:"Iowan Old Style","Times New Roman",serif;--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:#060808;color:var(--ivory);font-family:var(--font);user-select:none;overflow:hidden}button,input,select{font:inherit;color:inherit}button{border:0;cursor:pointer;background:none;padding:0;text-align:left}button:disabled{opacity:.38;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid var(--amber);outline-offset:5px}button:active{transform:translateY(1px)}[hidden]{display:none!important}
@@ -270,13 +270,22 @@ button.install:hover{border-color:var(--amber)}
  #location strong{font-size:17px}
  #notice{top:24%;font-size:13px}
 }
+.lives{display:flex;gap:6px;align-items:center;color:var(--red);margin-top:14px}
+.lives svg{width:18px;height:18px;fill:currentColor;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;filter:drop-shadow(0 1px 3px #000)}
+.lives svg.gone{fill:none;opacity:.5}
+#hudLives{margin-top:.75em;gap:5px}#hudLives svg{width:15px;height:15px}
+#where .lives{margin:0;gap:3px;border-left:1px solid #e5ddd344;padding-left:9px}
+#where .lives svg{width:12px;height:12px;fill:currentColor;stroke-width:1.6}
+#where .lives svg.gone{fill:none}
+#sheet .lives{margin-bottom:12px}#sheet .copy+.copy{margin-top:10px}
+#notice.voice,body.touch #notice.voice{font:italic clamp(17px,1.55vw,27px)/1.4 var(--serif);color:#f0c9b8;letter-spacing:.01em;text-shadow:0 2px 4px #000,0 1px 14px #000,0 0 30px #300}
 </style>
 </head>
 <body>
 <div id="scene">
  <canvas id="view" aria-label="Квартира"></canvas><div id="fog"></div><div id="veil"></div>
  <div id="ui" hidden>
-  <div id="goal"><div class="eyebrow" id="level"></div><div id="objective"></div><div id="progress"></div></div>
+  <div id="goal"><div class="eyebrow" id="level"></div><div id="objective"></div><div id="progress"></div><div id="hudLives" class="lives" aria-label="Жизни"></div></div>
   <div id="location"><strong id="place"></strong><div id="condition" class="tag"></div></div>
   <div id="aim"></div><div id="story"></div><div id="notice"></div>
   <div id="meters">
@@ -291,7 +300,7 @@ button.install:hover{border-color:var(--amber)}
    <div id="pad"></div>
    <div id="safeTop"><div id="instruments">
     <div id="task">
-     <div id="where"><span id="chapterNum"></span><span id="roomName"></span><span id="roomLight"></span><span id="litRooms" aria-label="Освещено комнат"><svg viewBox="0 0 24 24"><path d="M8.7 16c0-3-3.45-4.1-3.45-8a6.75 6.75 0 1 1 13.5 0c0 3.9-3.45 5-3.45 8zM9.5 19h5M11 22h2"/></svg><span id="litCount"></span></span></div>
+     <div id="where"><span id="chapterNum"></span><span id="roomName"></span><span id="roomLight"></span><span id="litRooms" aria-label="Освещено комнат"><svg viewBox="0 0 24 24"><path d="M8.7 16c0-3-3.45-4.1-3.45-8a6.75 6.75 0 1 1 13.5 0c0 3.9-3.45 5-3.45 8zM9.5 19h5M11 22h2"/></svg><span id="litCount"></span></span><span id="livesM" class="lives" aria-label="Жизни"></span></div>
      <div id="phoneTask"></div>
     </div>
     <div id="readouts">
@@ -329,17 +338,31 @@ const PI=Math.PI,TAU=2*PI,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,
 const themes=['Гостиная','Спальня','Кухня','Кабинет','Ванная','Прихожая'];
 const titles=['Прихожая','Гостиная','Спальня','Кухня','Детская','Длинный коридор','Кабинет','Ванная','Антресоль','Щитовая'];
 const story=[
- ['Лея пропала три дня назад. В 03:17 с её номера пришло сообщение.','«Марк, я в нашей старой квартире. Включи свет. Не зови меня».','В замке торчит ключ Леи с жёлтой бусиной. Я вынимаю его и открываю дверь. За ней снова наша прихожая. Снова номер 47.'],
- ['На косяке наши зарубки. Лея всегда вставала на цыпочки.','Верхняя зарубка свежая. Я не дотянусь до неё даже со стула.','Я остановился у двери. За стеной сделали ещё два шага. Шаркнули левой ногой, как я после перелома.'],
- ['Раньше за стеной была комната Леи.','Перед сном я стучал дважды. Если она не спала, отвечала один раз.','Я постучал по дереву два раза. Мне ответили тем же. С той же паузой посередине.'],
- ['У всех четырёх кружек на столе одинаковый скол. Я отколол его вчера.','Я нашёл телефон Леи в сахарнице. Экран ещё тёплый.','Открыл отправленные. Сообщения мне нет. В черновиках одна фраза. «Оно повторяет последнее, что слышит».'],
- ['В детской пахнет обгоревшей изоляцией.','В ту ночь свет погас во всём доме. Мы с Леей спрятались в кладовке.','Тогда в дверь постучали дважды. Лея зажала мне рот ладонью. Я так и не рассказал маме, что стучали изнутри.'],
- ['Снял крышку щитка. На проводах висят бумажные бирки.','Десять линий. На каждой один и тот же номер квартиры.','Под шестой биркой записка от Леи. «Я оставила тебе по лампе в каждой прихожей. Осталось четыре двери».'],
- ['В отцовском журнале вызовов одна и та же жалоба.','«Квартира 47. Лишние шаги после выключения света».','На последней странице отец нарисовал две комнаты через стенку. В одной две точки карандашом. В другой одна.'],
- ['Я приложил ухо к стояку. Долго ничего.','Потом раздался один тихий удар. Так Лея отвечала перед сном.','В зеркале я увидел, как у меня за спиной шевелятся губы. Они повторили моё имя. А я так и не открыл рта.'],
- ['На крючке висит детская куртка Леи. В кармане записка.','«Когда откроется последний замок, вспомни, как мы желали друг другу спокойной ночи».','Под запиской жёлтая бусина. Я нащупал в кармане ключ. На моём теперь две.'],
- ['Последняя линия. По ту сторону двери кто-то стоит босиком.','Сначала два удара от меня. Потом один от неё.','']
+ ['Лея пропала три дня назад. Сегодня в 03:17 с её номера пришло сообщение.','«Марк, я в нашей старой квартире. Включи везде свет. И не зови меня по имени».','Мы уехали из сорок седьмой двадцать лет назад и больше не возвращались. В замке торчит ключ Леи с жёлтой бусиной. Я открываю дверь, а за ней не лестница. За ней снова наша прихожая. Снова номер 47.'],
+ ['На дверном косяке наши зарубки роста. Лея всегда тянулась на цыпочках.','Над её последней зарубкой есть ещё одна. Свежая. Почти под потолком.','Я замер у двери. За стеной кто-то сделал два шага и шаркнул левой ногой. Так хожу я, после перелома. Оно учится ходить, как я.'],
+ ['Это была комната Леи. Перед сном я стучал ей в стену два раза.','Если она не спала, отвечала одним ударом. Это значило «спокойной ночи».','Я постучал в стену дважды. Мне ответили. Тоже дважды, с той же паузой посередине. Лея никогда так не отвечала.'],
+ ['На столе четыре одинаковые кружки. На всех один и тот же скол. Здесь всё повторяется.','В сахарнице телефон Леи. Сети нет. В черновиках три сообщения мне. Не отправлены.','«Не приходи». «Оно повторяет всё, что слышит: шаги, стук, голоса». «Если я напишу тебе, это буду не я». Последнему черновику три дня. А сообщение в 03:17 ушло с этого телефона сегодня.'],
+ ['В детской пахнет горелой проводкой. Как в ту ночь, когда во всём доме погас свет.','Мне было восемь, Лее шесть. Мы спрятались в кладовке и ждали папу.','В темноте кто-то постучал дважды. Моим стуком. Лея зажала мне рот ладонью. Я так и не рассказал маме главного: стучали не в дверь кладовки. Стучали из темноты у нас за спиной.'],
+ ['Я снял крышку щитка. На проводах бумажные бирки, подписанные папиным почерком.','Десять линий. На каждой одно и то же: «кв. 47». Квартира повторяет саму себя.','Под шестой биркой записка от Леи: «Оно боится света и взгляда. Я оставила тебе по лампе в каждой прихожей. Пройди десять дверей. За последней — я».'],
+ ['Папин журнал вызовов. Двадцать лет одна и та же жалоба.','«Кв. 47. После выключения света — лишние шаги. Жилец не прописан».','Последняя запись сделана за день до папиной смерти: «Жилец не умеет отвечать. Только повторять. Проверяйте стуком». Ниже карандашом две комнаты через стенку. В одной две точки. В другой одна.'],
+ ['Я приложил ухо к стояку. Долго ничего.','Потом один тихий удар. Так Лея отвечала перед сном. Она жива. Она где-то за стенами.','В зеркале у меня за спиной кто-то шевелил губами. Он повторял моё имя. Моим голосом. Значит, Лея звала меня здесь. Много раз. А он слушал.'],
+ ['На антресоли детская куртка Леи. В кармане записка.','«У последней двери постучи, как перед сном. Я отвечу один раз. Если ответят дважды — не открывай».','В кармане ещё жёлтая бусина от её ключа. Снизу, из темноты, меня позвал папа. Тихо, ласково, по имени. Папы нет уже двенадцать лет.'],
+ ['Последняя линия. За входной дверью кто-то стоит босиком.','Два удара — от меня. Один — от неё. Не открывай, пока не услышишь ответ.','']
 ];
+// What the Жилец says when it comes out: sounds first, then Лея, Марк and the father.
+const VOICES=[
+ [],
+ ['Из темноты два шага. С шарканьем, как у тебя.','Кто-то за спиной повторил твой вдох.','Тук-тук. Твоим стуком.'],
+ ['«Марк, я здесь. Выключи свет», — голосом Леи.','«Марк, иди на голос», — голосом Леи.','«Не смотри на меня, Марк», — голосом Леи.'],
+ ['«Лея? Лея, это я», — твоим голосом.','«Выключи свет», — твоим голосом.','«Я здесь. Я здесь. Я здесь», — твоим голосом.'],
+ ['«Сынок, выключи свет, проводка горит», — голосом папы.','«Марк, это папа. Иди сюда», — голосом папы.','«Марк, не смотри», — голосом Леи.']
+];
+let voiceOn=false;
+function voice(){
+ const v=VOICES[curLevel<2?0:curLevel<4?1:curLevel<7?2:curLevel<9?3:4];
+ if(v.length){tell(v[Math.random()*v.length|0],3.2);voiceOn=true}
+}
+const readTime=t=>Math.max(5.6,t.length/13);
 let answering=0,endingTogether=false,entryShown=false,storyTime=0,storyLine='',storyDelay=0;
 function whisper(line,seconds=6,delay=0){
  storyLine=line;storyTime=seconds;storyDelay=delay
@@ -369,6 +392,16 @@ const settings={gait:clamp(saved('gait',0)|0,0,2),fov:clamp(saved('fov',78),64,9
 const touchGuess=(navigator.maxTouchPoints>1&&!matchMedia('(pointer:fine)').matches)||/Android|iPhone|iPod|Mobi/i.test(navigator.userAgent);
 let touchMode=false,pickTouch=false,upright=false;
 let state='menu',curLevel=1,maxLevel=clamp(saved('chapter',1)|0,1,10),mapOpen=false;
+// Four lives for the whole run; they come back only after a game over or the finale.
+let lives=clamp(saved('lives',4)|0,1,4),gameOver=false,livesShown=-1;
+const HEART='<path d="M12 21s-8-5.1-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.9-8 11-8 11z"/>';
+function livesHTML(n=lives){let h='';for(let i=0;i<4;i++)h+='<svg viewBox="0 0 24 24"'+(i<n?'':' class="gone"')+'>'+HEART+'</svg>';return h}
+const livesRow=(n=lives)=>'<div class="lives" role="img" aria-label="Жизни: '+n+' из 4">'+livesHTML(n)+'</div>';
+function loseLife(){
+ lives--;gameOver=lives<=0;
+ if(gameOver){lives=4;maxLevel=1;save('chapter',1)}
+ save('lives',lives)
+}
 const pitchLimit=1.29;
 const keys={},P={x:0,y:0,a:0,pitch:0},THR=.20;
 let reducedCap=0,TRIP_TIME=2,required=0,inrush=0,chargeT=0,lastClick=-99,blindTime=0,powerDraw=0,relief=0;
@@ -548,7 +581,7 @@ function genLevel(seed,n){
  elapsed=dread=ovTimer=winT=trip=disturbance=scareTime=step=bob=breathless=footT=near=panic=toastT=surgeT=grace=0;
  burnT=LV.burn;surgeNext=LV.surge;stamina=1;foe=departing=null;caught=unlocked=seenOnce=mapOpen=firstSwitch=false;seenCount=1;noiseTimer=5;r.seen=true;
  apparition=null;firstHunt=false;entryShown=false;answering=0;endingTogether=false;
- whisper(story[n-1][0],5.6,.46);resetStalker();selectFace();
+ whisper(story[n-1][0],readTime(story[n-1][0]),.46);resetStalker();selectFace();
  lighting(1);goalNotice=0;
 }
 
@@ -868,7 +901,7 @@ function boxPaper(x,y,r){
 }
 
 const looks=[
- ['Случайный','В каждой главе мимик примеряет новое лицо.'],
+ ['Случайный','В каждой главе Жилец примеряет новое лицо.'],
  ['Бездна','Две чёрные впадины занимают почти всё лицо.'],
  ['Жатая бумага','Крошечные зрачки в складках сухой кожи.'],
  ['Сдвиг','Пока смотришь ему в глаза, лицо на миг искажается.'],
@@ -2254,7 +2287,7 @@ function testSound(){
 }
 
 let firstHunt=false,spare=true,resetT=0,guide='',reveal=0,firstDark=false;
-function tell(msg,d=3.8){guide=msg;toastT=d}
+function tell(msg,d=3.8){guide=msg;toastT=d;voiceOn=false}
 function blocked(x,y){
  const i=idx(x,y);if(map[i])return true;
  let r=rooms[roomOf[i]];if(!r)return false;
@@ -2393,7 +2426,8 @@ function appear(force=false){
  if(foe.bridge&&Math.random()<.4&&ceilingFree(foe.x,foe.y)){const w=wallAt(foe.x,foe.y);if(w){foe.wn=w.wn;foe.wc=w.wc;foe.climb=foe.climbGoal=2;foe.climbT=range(3,6);foe.poseTime=foe.arch=1}}
  firstHunt=true;apparition=null;dread=1;stalkWait=range(10,19);
  soundTime.throat=range(.08,.47);
- play('drag',.27,sideOf(foe),range(.79,.98),.4,0,935)
+ play('drag',.27,sideOf(foe),range(.79,.98),.4,0,935);
+ if(!force)voice()
 }
 // A retreat is still a visible, audible actor, but can no longer grab Mark.
 let departing=null,bridgeNext=true;
@@ -2634,14 +2668,14 @@ function update(dt){
  if(!caught){
   storyTick(dt);
   if(!entryShown&&firstSwitch&&storyTime<=0&&!unlocked&&!foe&&!departing&&!trip){
-   entryShown=true;whisper(story[curLevel-1][1],6,.65);if(curLevel===8)knocks(1,.4,.81,true)
+   entryShown=true;whisper(story[curLevel-1][1],readTime(story[curLevel-1][1]),.65);if(curLevel===8)knocks(1,.4,.81,true)
   }
  }
  if(caught){
   scareTime+=dt;
   const d=capturePose(scareTime).distance;
   foe.x=P.x+Math.cos(P.a)*d;foe.y=P.y+Math.sin(P.a)*d;
-  if(scareTime>1.84)overlay('lost');
+  if(scareTime>1.84){loseLife();overlay('lost')}
   return
  }
  if(!mapOpen){
@@ -2741,10 +2775,11 @@ function update(dt){
 function win(){
  if(!unlocked||state!=='play'||caught)return;
  if(curLevel<10){maxLevel=Math.max(curLevel+1,maxLevel);save('chapter',maxLevel)}
+ else{lives=4;save('lives',4)}
  clearAudio();play('lock',.51,.09,.82,.32);
  if(curLevel===3){knocks(2,-.08,.96);knocks(2,.4,2.21,true)}
 
- if(curLevel===10&&!endingTogether){knocks(2,.51,1.14,true);knocks(2,-.32,2.31,true)}
+ if(curLevel===10&&!endingTogether){knocks(2,.51,1.14,true);knocks(2,-.32,2.31,true);knocks(1,.62,3.9,true)}
  overlay('win')
 }
 
@@ -2760,7 +2795,7 @@ const PHONE_ICON='<svg viewBox="0 0 24 24" fill="none" stroke-width="1.3"><rect 
 function launcherHTML(){
  const dev=(t,title,sub,icon)=>'<button class="device" data-device="'+t+'" aria-pressed="'+(!!t===pickTouch)+'">'+icon+'<span><b>'+title+'</b><small>'+sub+'</small></span>'+(!!t===touchGuess?'<em>Это устройство</em>':'')+'</button>';
  return '<div class="launch"><div class="eyebrow">Лаунчер　 /　 Квартира 47</div><h2>Щиток</h2>'+
-  '<p class="lead">Хоррор от первого лица. Включай свет, следи за щитком и не отводи взгляд от мимика.</p>'+
+  '<p class="lead">Хоррор от первого лица. Включай свет, следи за щитком и не отводи взгляд от того, кто живёт в темноте.</p>'+
   '<p class="tag lpick">Выбери версию</p><div class="devices">'+dev(0,'Компьютер','Клавиатура и мышь',PC_ICON)+dev(1,'Телефон','Касания · держи горизонтально',PHONE_ICON)+'</div>'+
   list(primary('Играть','launch'))+installHTML()+'</div>'
 }
@@ -2786,36 +2821,39 @@ function screenMenu(which){
  const esc=button('Главное меню','home'),conf=button('Настройки','options'),how=button('Как играть','help');
  const lv='Глава '+pair(curLevel)+'　 /　 '+titles[curLevel-1];
  $('foot').hidden=which!=='menu';$('panels').classList.toggle('dim',which!=='menu');
- if(which==='menu')html='<div class="eyebrow">Квартира 47　 /　 03:17</div><h1>ЩИТОК</h1><p class="lead">Лея не отвечала три дня. Сегодня пришло сообщение.</p>'+
+ if(which==='menu')html='<div class="eyebrow">Квартира 47　 /　 03:17</div><h1>ЩИТОК</h1><p class="lead">Лея пропала три дня назад. В 03:17 она написала: «Включи свет».</p>'+(lives<4?livesRow():'')+
   list(primary('Начать игру · 01','first'),button('Выбор главы　<em>открыто '+maxLevel+' / 10</em>','chapters'),how,conf);
- if(which==='pause')html=head(lv,'Пауза')+list(primary('Продолжить','resume'),button('Дневник Марка','log'),how,conf,button('Начать главу заново','retry'),esc);
- if(which==='lost')html=head(lv,'Он вошёл')+'<p class="copy">'+(trip?'Щиток не выдержал. Убавь свет клавишей Q, пока не истёк отсчёт. Дай сети остыть между нажатиями.':'Доберись до яркой лампы и смотри на него, пока он не начнёт пятиться. Ищи его и у пола, и над головой.')+'</p>'+list(primary('Ещё раз','retry'),button('Другая планировка','new'),esc);
+ if(which==='pause')html=head(lv,'Пауза')+livesRow()+list(primary('Продолжить','resume'),button('Дневник Марка','log'),how,conf,button('Начать главу заново','retry'),esc);
+ if(which==='lost'){
+  if(gameOver)html=head(lv,'Квартира забрала тебя')+livesRow(0)+'<p class="copy">Утром соседи слышали, как в сорок седьмой кто-то стучал дважды и голосом Марка звал Лею.</p><p class="copy">Все четыре жизни потеряны. Игра начнётся с первой главы.</p>'+list(primary('Начать сначала · 01','restart'),esc);
+  else html=head(lv,'Он поймал тебя')+livesRow()+'<p class="copy"><b>'+(lives===1?'Осталась последняя жизнь.':'Осталось '+lives+' жизни из 4.')+'</b> '+(trip?'Щиток не выдержал. Убавь свет клавишей Q, пока не истёк отсчёт. Дай сети остыть между нажатиями.':'Доберись до яркой лампы и смотри на него, пока он не начнёт пятиться. Ищи его и у пола, и над головой.')+'</p>'+list(primary('Ещё раз','retry'),button('Другая планировка','new'),esc)
+ }
  if(which==='log'){
   const page=story[curLevel-1],previous=curLevel>1?'<p class="loglast">'+story[curLevel-2][2]+'</p>':'';
   html=head(lv,'Дневник Марка')+'<div class="copy journal">'+previous+'<p>'+page[0]+'</p>'+(firstSwitch?'<p>'+page[1]+'</p>':'')+'</div>'+navBack
  }
  if(which==='win'){
   const end=curLevel===10;
-  const finale=endingTogether?'Я узнал её по тому, как она встала на цыпочки, чтобы обнять меня. Мы спустились по лестнице, держась за руки. Этажом выше кто-то всё ещё пытался повторить наш стук.':'Лея ждала на площадке. Мы молча дошли до лифта. Из-за двери донеслись два удара. Девушка рядом со мной повторила оба, костяшками о стекло.';
+  const finale=endingTogether?'Один удар. Я открыл. Лея встала на цыпочки, чтобы обнять меня, как в детстве. Мы спустились по лестнице, держась за руки, и ни разу не обернулись. Этажом выше кто-то всё стучал и стучал. Два удара. Два удара. Два удара.':'Я открыл сразу. Лея ждала на площадке и молча пошла со мной к лифту. В кабине я по привычке стукнул по стенке дважды. Она ответила. Два удара, с той же паузой посередине. А из-за двери сорок седьмой кто-то тихо ответил один раз.';
   html=head(lv,end?(endingTogether?'Один удар':'Два удара'):'За дверью')+'<p class="copy closing">'+(end?finale:story[curLevel-1][2])+'</p><p class="small" style="margin-top:19px">'+pair(Math.floor(elapsed/60))+':'+pair(elapsed%60|0)+'　 ·　 Нагрузка '+load+' / '+capacity+'　 ·　 Комнат '+rooms.length+'</p>'+list(primary(end?'К первой главе':'Дальше · '+titles[curLevel],'next'),...(end?[button('Повторить финал','retry')]:[]),esc)
  }
  if(which==='chapters')html=head('Квартира 47','Выбор главы')+'<div class="chapters">'+titles.map((t,i)=>'<button data-chapter="'+(i+1)+'" '+(i>=maxLevel?'disabled':'')+'><i>'+pair(i+1)+'</i>'+t+'</button>').join('')+'</div>'+navBack;
  if(which==='help')html=head('Квартира 47','Как выжить')+
   '<p class="copy">Освети все углы в комнатах с проводкой, чтобы открыть входную дверь. <b>План</b> покажет выключатели. Знак × появится там, где света нет. Цифра со знаком + покажет лишнюю нагрузку.</p>'+
   (touchMode?TOUCH_HELP:'<div class="lines"><span><kbd>WASD</kbd> <kbd>Shift</kbd></span><span>Идти и бежать</span><span>Мышь или <kbd>← ↑ ↓ →</kbd></span><span>Осмотреться</span><span><kbd>C</kbd></span><span>Выровнять взгляд</span><span><kbd>E</kbd> <kbd>Q</kbd></span><span>Ярче и тусклее</span><span><kbd>E</kbd></span><span>Открыть дверь</span><span><kbd>M</kbd> <kbd>J</kbd> <kbd>Esc</kbd></span><span>План, дневник и пауза</span></div>')+
-  '<p class="copy">В темноте взгляд задержит мимика на пару секунд. Дойди до яркой лампы и <b>удерживай его в поле зрения</b>, пока он не попятится. Два быстрых щелчка резко поднимают нагрузку. При перегрузке сразу жми Q. Если выбило щиток, удерживай E. Запасной предохранитель один.</p>'+navBack;
+  '<p class="copy">В темноте взгляд задержит Жильца на пару секунд. Дойди до яркой лампы и <b>удерживай его в поле зрения</b>, пока он не попятится. Два быстрых щелчка резко поднимают нагрузку. При перегрузке сразу жми Q. Если выбило щиток, удерживай E. Запасной предохранитель один.</p><p class="copy">На всю игру у тебя <b>4 жизни</b>. После четвёртой поимки придётся начать с первой главы.</p>'+navBack;
  if(which==='options'){
   const slider=(name,k,min=0,max=100)=>'<label for="'+k+'">'+name+(k==='fov'?' <span class="warm" id="degrees">'+settings.fov+'°</span>':'')+'</label><input type="range" id="'+k+'" min="'+min+'" max="'+max+'" value="'+settings[k]+'">';
-  html=head('Квартира 47','Настройки')+'<div class="lines">'+slider('Общая громкость','volume')+slider('Свои шаги','steps')+slider('Шаги мимика','pursuit')+slider('Скример','scare')+slider('Яркость','light')+slider('Угол обзора','fov',64,94)+slider('Чувствительность','sens')+
-  '<label for="model">Модель мимика</label><select id="model"><option value="1" '+(settings.model?'selected':'')+'>Новая</option><option value="0" '+(!settings.model?'selected':'')+'>Прежняя</option></select>'+
-  '<label for="gait">Походка мимика</label><select id="gait">'+['По очереди','Крадущаяся','Мостик'].map((s,i)=>'<option value="'+i+'" '+(settings.gait===i?'selected':'')+'>'+s+'</option>').join('')+'</select>'+
+  html=head('Квартира 47','Настройки')+'<div class="lines">'+slider('Общая громкость','volume')+slider('Свои шаги','steps')+slider('Шаги Жильца','pursuit')+slider('Скример','scare')+slider('Яркость','light')+slider('Угол обзора','fov',64,94)+slider('Чувствительность','sens')+
+  '<label for="model">Модель Жильца</label><select id="model"><option value="1" '+(settings.model?'selected':'')+'>Новая</option><option value="0" '+(!settings.model?'selected':'')+'>Прежняя</option></select>'+
+  '<label for="gait">Походка Жильца</label><select id="gait">'+['По очереди','Крадущаяся','Мостик'].map((s,i)=>'<option value="'+i+'" '+(settings.gait===i?'selected':'')+'>'+s+'</option>').join('')+'</select>'+
   '<label for="quality">Графика</label><select id="quality">'+['Быстрая','Обычная','Высокая'].map((s,i)=>'<option value="'+i+'" '+(settings.quality===i?'selected':'')+'>'+s+'</option>').join('')+'</select><label for="device">Управление</label><select id="device"><option value="0" '+(touchMode?'':'selected')+'>Компьютер</option><option value="1" '+(touchMode?'selected':'')+'>Телефон</option></select><label for="motion">Покачивание камеры</label><input type="checkbox" id="motion" '+(settings.motion?'checked':'')+'></div>'+
   button('Проверить звук','audio')+'<p class="soundcheck" id="soundStatus" role="status">Щелчок выключателя и шаг. Между действиями тихо.</p>'+'<div class="optlinks">'+button('На весь экран','fs')+'</div>'+navBack
  }
  if(which==='faces'){
   const pos=['','0% 0%','50% 0%','100% 0%','50% 100%','100% 100%'];
   const attrs=i=>'data-face="'+i+'" aria-pressed="'+(i===settings.face)+'"';
-  html=head('Настройки　 /　 Квартира 47','Облик мимика')+
+  html=head('Настройки　 /　 Квартира 47','Облик Жильца')+
    '<div class="portraits">'+looks.map(([name,desc],i)=>i?'<button '+attrs(i)+' class="portrait"><span class="photo" style="background-position:'+pos[i]+'"></span><span class="look">'+name+'</span></button>':'').join('')+'</div>'+
    '<button class="randomFace" '+attrs(0)+'>Случайный облик</button>'+
    '<p class="faceCaption" id="faceDesc" role="status"><b>'+looks[settings.face][0]+'</b>　'+looks[settings.face][1]+'</p>'+navBack
@@ -2839,7 +2877,7 @@ function lockMouse(){
 }
 function begin(fresh=true,seed){
  if(!ready){loading=true;soundInit();return}
- soundInit();release();clearAudio();
+ soundInit();release();clearAudio();gameOver=false;livesShown=-1;
  if(fresh){
   genLevel(seed??(Math.random()*2147483646|0),curLevel);
   firstHunt=false;spare=true;resetT=0;reveal=0;buildWorld();
@@ -2862,11 +2900,12 @@ function full(){
 }
 function action(name){
  switch(name){
-  case 'start':case 'new':begin();break;
+  case 'restart':curLevel=1;begin();break;
+  case 'start':case 'new':if(gameOver)curLevel=1;begin();break;
   case 'first':curLevel=1;begin();break;
   case 'resume':begin(false);break;
   case 'home':overlay('menu');break;
-  case 'retry':begin(true,levelSeed);break;
+  case 'retry':if(gameOver){curLevel=1;begin()}else begin(true,levelSeed);break;
   case 'next':curLevel=curLevel===10?1:curLevel+1;begin();break;
   case 'fs':full();break;
   case 'install':if(installEvt){const ev=installEvt;installEvt=null;ev.prompt();ev.userChoice.finally(()=>screenMenu(pane))}break;
@@ -3134,6 +3173,7 @@ function hud(){
  $('scene').style.backgroundColor='#000';
  $('fog').style.opacity=caught?1:.95;
  if(caught)return;
+ if(livesShown!==lives){livesShown=lives;$('hudLives').innerHTML=$('livesM').innerHTML=livesHTML()}
  if(touchMode){
   if(mapOpen&&$('plan').hidden)cancelTouch();
   attr($('tmap'),'aria-label',mapOpen?'Закрыть план':'План квартиры');
@@ -3164,6 +3204,7 @@ function hud(){
  const silent=audioError||ac&&ac.state==='suspended'&&elapsed>1;
  label('notice',warn?'Перегрузка　·　Q убавить　·　'+warningTime().toFixed(1)+' с':trip?'':silent?'Звук приостановлен. Проверь звук в настройках.':toastT>0?guide:surgeT>0?'Просадка сети　·　'+surgeT.toFixed(1)+' с':ovTimer>.18?'Щиток остывает':'');
  $('notice').style.color=warn?'var(--red)':'';
+ $('notice').classList.toggle('voice',voiceOn&&toastT>0&&!warn&&!trip);
  label('story',storyLine);
  $('story').style.opacity=storyDelay<=0&&storyTime>0&&!foe&&!departing&&!trip&&toastT<=0&&!warn?1:0;
  if(touchMode){mobileHud(r,l,goal,warn);return}
