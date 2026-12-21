@@ -246,10 +246,10 @@ function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a
 const pick=a=>a[rnd()*a.length|0],shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 function saved(k,d){try{let v=localStorage.getItem('shch_'+k);return v===null?d:+v}catch(e){return d}}
 function save(k,v){try{localStorage.setItem('shch_'+k,v)}catch(e){}}
-const settings={gait:clamp(saved('gait',0)|0,0,2),fov:clamp(saved('fov',78),64,94),pursuit:clamp(saved('pursuit',85),0,100),scare:clamp(saved('scare',84),0,100),steps:clamp(saved('steps',48),0,100),face:3,volume:saved('vol',65),sens:saved('sens',50),light:saved('light',50),motion:saved('motion',1),quality:saved('quality',1)};
+const settings={gait:clamp(saved('gait',0)|0,0,2),fov:clamp(saved('fov',78),64,94),pursuit:clamp(saved('pursuit',85),0,100),scare:clamp(saved('scare',84),0,100),steps:clamp(saved('steps',48),0,100),face:3,volume:saved('vol',65),sens:saved('sens',50),light:saved('light',50),motion:saved('motion',1),quality:clamp(saved('gfx',2)|0,0,2)};
 const touchGuess=(navigator.maxTouchPoints>1&&!matchMedia('(pointer:fine)').matches)||/Android|iPhone|iPod|Mobi/i.test(navigator.userAgent);
 let touchMode=false,pickTouch=false,upright=false;
-let state='menu',curLevel=clamp(saved('level',4)|0,4,10),maxLevel=curLevel,mapOpen=false;
+let state='menu',curLevel=clamp(saved('chapter',1)|0,1,10),maxLevel=curLevel,mapOpen=false;
 const pitchLimit=1.29;
 const keys={},P={x:0,y:0,a:0,pitch:0},THR=.20;
 let reducedCap=0,TRIP_TIME=2,required=0,inrush=0,chargeT=0,lastClick=-99,blindTime=0,powerDraw=0,relief=0;
@@ -2305,7 +2305,7 @@ function update(dt){
 }
 function win(){
  if(!unlocked||state!=='play'||caught)return;
- if(curLevel<10){maxLevel=Math.max(curLevel+1,maxLevel);save('level',maxLevel)}
+ if(curLevel<10){maxLevel=Math.max(curLevel+1,maxLevel);save('chapter',maxLevel)}
  clearAudio();play('lock',.51,.09,.82,.32);
  if(curLevel===3){knocks(2,-.08,.96);knocks(2,.4,2.21,true)}
 
@@ -2463,7 +2463,7 @@ $('sheet').addEventListener('click',e=>{
 $('sheet').addEventListener('input',e=>{
  if(e.target.id==='device'){setTouch(e.target.value==='1');save('touch',+touchMode);return}
  const f=e.target,k=f.id;if(!(k in settings))return;
- settings[k]=k==='motion'?+f.checked:+f.value;save(k==='volume'?'vol':k,settings[k]);
+ settings[k]=k==='motion'?+f.checked:+f.value;save(k==='volume'?'vol':k==='quality'?'gfx':k,settings[k]);
  if(k==='gait'){
   const m=foe||departing;
   if(m&&settings.gait)m.bridge=settings.gait===2;
@@ -2661,7 +2661,7 @@ function loop(t){
   // A slow phone gets a lower resolution instead of a choppy game.
   if(touchMode&&settings.quality>0&&!document.hidden){
    frameAvg+=(Math.min(raw,200)-frameAvg)*.05;slowFor=frameAvg>42?slowFor+Math.min(raw,200)/1000:0;
-   if(slowFor>3){settings.quality--;save('quality',settings.quality);resize();slowFor=0;frameAvg=30}
+   if(slowFor>3){settings.quality--;resize();slowFor=0;frameAvg=30}
   }
   while(dt>.026){update(.025);dt-=.025}update(dt);
   if(state==='play'){render();if(t-lastUI>46||caught){hud();lastUI=t}}
