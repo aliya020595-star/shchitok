@@ -248,6 +248,14 @@ body.nofs #fs,body.nofs [data-act=fs]{display:none}
 .install{display:flex;align-items:center;gap:12px;margin-top:clamp(14px,calc(var(--vh)*3),28px);max-width:min(600px,calc(var(--vw)*84));color:#b5ad9f;font-size:clamp(13px,calc(var(--vw)*.98),16px);line-height:1.45;text-align:left}
 .install svg{width:24px;height:24px;flex:none;stroke:var(--amber)}
 .install b{color:var(--ivory);font-weight:500}
+a.primary{text-decoration:none;width:fit-content}
+.steps{list-style:none;counter-reset:step;margin:14px 0 0;padding:0;display:grid;gap:14px;max-width:min(560px,calc(var(--vw)*84));color:#cfc7bb;font-size:clamp(14px,calc(var(--vw)*1.15),20px);line-height:1.45}
+.steps li{counter-increment:step;display:grid;grid-template-columns:22px minmax(0,1fr);gap:0 8px}
+.steps li:before{content:counter(step);color:var(--amber);font-family:var(--mono)}
+.steps li>*{grid-column:2}
+.steps b{color:var(--ivory);font-weight:500}
+.steps small{color:#a59d90;font-size:.9em;margin-top:6px}
+.steps svg.share{width:1.25em;height:1.25em;vertical-align:-.25em;stroke:var(--amber)}
 button.install{padding:12px 16px;border:1px solid #ecb07366;background:#17130ecc;transition:border-color .2s}
 button.install:hover{border-color:var(--amber)}
 @media(max-height:440px){
@@ -3989,7 +3997,8 @@ function win(){
 }
 
 let lastStamp=0,lastFilm=0,lastUI=0,loading=false,drag=false,locked=false,pane='menu',ready=false;
-const primary=(text,key)=>'<button class="primary" data-act="'+key+'">'+text+'<svg viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M0 7h28m-7-6 7 6-7 6"/></svg></button>';
+const ARROW='<svg viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M0 7h28m-7-6 7 6-7 6"/></svg>';
+const primary=(text,key)=>'<button class="primary" data-act="'+key+'">'+text+ARROW+'</button>';
 const button=(text,key)=>'<button class="secondary" data-act="'+key+'">'+text+'</button>';
 const head=(eyebrow,title)=>'<div class="eyebrow">'+eyebrow+'</div><h2>'+title+'</h2>';
 const navBack='<button data-act="back" class="back">←　Назад</button>';
@@ -4008,6 +4017,27 @@ function launcherHTML(){
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const installed=()=>matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches||navigator.standalone===true;
 let installEvt=null;
+// iPhone lets no page hide the browser's bars. There «На весь экран» explains the Home Screen icon,
+// which opens the game without them. The page to install lives at HOME_PAGE.
+const HOME_PAGE='aliya020595-star.github.io/shchitok/';
+const canFull=()=>!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+const iconHelp=()=>!!HOME_PAGE&&touchGuess&&!installed()&&!canFull();
+// Browsers built into apps have no «На экран «Домой»», so the game must first open in the real one.
+const inApp=()=>/Barcelona|Instagram|FBA[NV]|; wv\)/.test(navigator.userAgent)||isIOS()&&!/Safari\//.test(navigator.userAgent);
+let barsFrom='menu';
+function showBars(){if(pane!=='bars')barsFrom=pane;screenMenu('bars')}
+function barsHTML(){
+ const ios=isIOS(),app=inApp(),link='https://'+HOME_PAGE+'#home',steps=[];
+ if(app||self!==top||!location.href.includes(HOME_PAGE)){
+  const href=!app?link:ios?'x-safari-'+link:'intent://'+HOME_PAGE+'#Intent;scheme=https;end';
+  steps.push('<a class="primary" target="_top" href="'+href+'">'+(app?'Открыть игру в '+(ios?'Safari':'браузере'):'Открыть страницу для установки')+ARROW+'</a>'+
+   (app?'<small>Не открылось? Нажми <b>•••</b> в углу экрана и выбери «Открыть в браузере».</small>':''))
+ }
+ if(ios)steps.push('<span>Внизу экрана нажми <b>Поделиться</b> '+SHARE_ICON.replace('<svg','<svg class="share"')+' или сначала <b>•••</b>, если этой кнопки не видно</span>','<span>Выбери <b>На экран «Домой»</b>, потом <b>Добавить</b></span>');
+ else steps.push('<span>В меню браузера <b>⋮</b> выбери <b>Добавить на главный экран</b></span>');
+ steps.push('<span>Запускай игру со значка «Щиток»</span><small>Прогресс у значка свой, поэтому игра начнётся с первой главы.</small>');
+ return head('Квартира 47','На весь экран')+'<p class="copy">'+(ios?'Айфон не даёт играм прятать строки браузера. ':'Этот браузер не умеет прятать свои строки. ')+'Со значка на экране «Домой» игра открывается без них, как приложение.</p><ol class="steps">'+steps.map(x=>'<li>'+x+'</li>').join('')+'</ol>'+navBack
+}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(pane==='launch'&&!$('panels').hidden)screenMenu('launch')});
 addEventListener('appinstalled',()=>{installEvt=null;if(pane==='launch')screenMenu('launch')});
 const SHARE_ICON='<svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M12 14.5V3M7.8 7.2 12 3l4.2 4.2M8.5 10.5H6v10.5h12V10.5h-2.5"/></svg>';
@@ -4015,7 +4045,7 @@ const APP_ICON='<svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><rect x=
 function installHTML(){
  if(installed())return '';
  if(installEvt)return '<button class="install" data-act="install">'+APP_ICON+'<span><b>Установить как приложение</b>　Игра будет открываться в своём окне, без браузера</span></button>';
- if(isIOS())return '<p class="install">'+SHARE_ICON+'<span>Без строки браузера: нажми <b>Поделиться</b> → <b>На экран «Домой»</b> и запускай игру со значка</span></p>';
+ if(iconHelp())return '<button class="install" data-act="bars">'+APP_ICON+'<span><b>Играть без строк браузера</b></span></button>';
  return ''
 }
 const TOUCH_HELP='<div class="lines"><span><kbd>Слева</kbd></span><span>Тяни для ходьбы, дальше — для бега</span><span><kbd>Правый палец</kbd></span><span>Осмотреться</span><span><kbd>Двойной тап</kbd></span><span>Выровнять взгляд</span><span><kbd>+</kbd> <kbd>−</kbd></span><span>Ярче и тусклее</span><span>У двери</span><span>Коснись значка двери</span><span>Свет погас</span><span>Удерживай молнию, чтобы заменить предохранитель</span><span>Сверху справа</span><span>План, дневник и пауза</span></div>';
@@ -4062,6 +4092,7 @@ function screenMenu(which){
    '<p class="faceCaption" id="faceDesc" role="status"><b>'+looks[settings.face][0]+'</b>　'+looks[settings.face][1]+'</p>'+navBack
  }
  if(which==='launch')html=launcherHTML();
+ if(which==='bars')html=barsHTML();
  html=tk(html);
  const sheet=$('sheet');sheet.innerHTML=html;sheet.style.animation='none';void sheet.offsetWidth;sheet.style.animation='';$('panels').scrollTop=0
 }
@@ -4097,6 +4128,7 @@ function pause(){
  if(state==='play'&&!caught)overlay('pause')
 }
 function full(){
+ if(iconHelp()){showBars();return}
  try{
   const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
   if(p)p.catch(()=>{$('fsLabel').textContent='Используй меню браузера'})
@@ -4232,7 +4264,8 @@ function action(name){
   case 'fs':full();break;
   case 'install':if(installEvt){const ev=installEvt;installEvt=null;ev.prompt();ev.userChoice.finally(()=>screenMenu(pane))}break;
   case 'launch':setTouch(pickTouch);save('touch',+pickTouch);if(pickTouch)goFull();screenMenu('menu');break;
-  case 'back':screenMenu(pane==='faces'?'options':state);break;
+  case 'bars':showBars();break;
+  case 'back':screenMenu(pane==='faces'?'options':pane==='bars'?barsFrom:state);break;
   case 'study':openStudy();break;
   case 'audio':testSound();break;
   default:screenMenu(name)
@@ -4576,8 +4609,8 @@ function loadImage(url){
 }
 function init(){
  touchMode=!!saved('touch',touchGuess?1:0);pickTouch=touchMode;document.body.classList.toggle('touch',touchMode);
- document.body.classList.toggle('nofs',!(document.fullscreenEnabled||document.webkitFullscreenEnabled)||installed());
- resize();overlay('menu');screenMenu('launch');stickRest();
+ document.body.classList.toggle('nofs',!canFull()&&!iconHelp()||installed());
+ resize();overlay('menu');screenMenu('launch');if(location.hash==='#home'&&iconHelp())showBars();stickRest();
  const film=document.createElement('canvas');film.width=film.height=128;
  let c=film.getContext('2d'),g=c.createImageData(128,128);
  for(let i=0;i<g.data.length;i+=4){let v=Math.random()*229|0;g.data.set([v,v,v,255],i)}
