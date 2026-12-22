@@ -3981,7 +3981,7 @@ const PC_ICON='<svg viewBox="0 0 24 24" fill="none" stroke-width="1.3"><rect x="
 const PHONE_ICON='<svg viewBox="0 0 24 24" fill="none" stroke-width="1.3"><rect x="2" y="6.5" width="20" height="11" rx="2.2"/><path d="M18.6 10.5v3"/></svg>';
 function launcherHTML(){
  const dev=(t,title,sub,icon)=>'<button class="device" data-device="'+t+'" aria-pressed="'+(!!t===pickTouch)+'">'+icon+'<span><b>'+title+'</b><small>'+sub+'</small></span>'+(!!t===touchGuess?'<em>Это устройство</em>':'')+'</button>';
- return '<div class="launch"><div class="eyebrow">Лаунчер　 /　 Квартира 47</div><h2>Щиток</h2>'+
+ return '<div class="launch"><div class="eyebrow">Квартира 47</div><h2>Щиток</h2>'+
   '<p class="lead">Хоррор от первого лица. Включай свет, следи за щитком и не отводи взгляд от того, кто живёт в темноте.</p>'+
   '<p class="tag lpick">Выбери версию</p><div class="devices">'+dev(0,'Компьютер','Клавиатура и мышь',PC_ICON)+dev(1,'Телефон','Касания · держи горизонтально',PHONE_ICON)+'</div>'+
   list(primary('Играть','launch'))+installHTML()+'</div>'
