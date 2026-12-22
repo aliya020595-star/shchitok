@@ -249,6 +249,11 @@ body.nofs #fs,body.nofs [data-act=fs]{display:none}
 .install svg{width:24px;height:24px;flex:none;stroke:var(--amber)}
 .install b{color:var(--ivory);font-weight:500}
 a.primary{text-decoration:none;width:fit-content}
+.phones{display:flex;gap:10px;margin:0 0 14px}
+.phones button{padding:8px 16px;border:1px solid #d5cebf33;color:#b5ad9f;font-size:14px}
+.phones button[aria-pressed=true]{border-color:var(--amber);color:var(--ivory)}
+.copylink{color:var(--amber);text-decoration:underline;text-underline-offset:3px;padding:6px 0;margin:-6px 0}
+.address{-webkit-user-select:text;user-select:text}
 .steps{list-style:none;counter-reset:step;margin:14px 0 0;padding:0;display:grid;gap:14px;max-width:min(560px,calc(var(--vw)*84));color:#cfc7bb;font-size:clamp(14px,calc(var(--vw)*1.15),20px);line-height:1.45}
 .steps li{counter-increment:step;display:grid;grid-template-columns:22px minmax(0,1fr);gap:0 8px}
 .steps li:before{content:counter(step);color:var(--amber);font-family:var(--mono)}
@@ -4014,30 +4019,59 @@ function launcherHTML(){
   list(primary('Играть','launch'))+installHTML()+'</div>'
 }
 // Installing the game as an app, so it opens without the browser's bars.
-const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1&&!/Android/.test(navigator.userAgent));
 const installed=()=>matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches||navigator.standalone===true;
 let installEvt=null;
 // iPhone lets no page hide the browser's bars. There «На весь экран» explains the Home Screen icon,
 // which opens the game without them. The page to install lives at HOME_PAGE.
+// Android hides them itself, except inside apps such as Threads.
 const HOME_PAGE='aliya020595-star.github.io/shchitok/';
 const canFull=()=>!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
-const iconHelp=()=>!!HOME_PAGE&&touchGuess&&!installed()&&!canFull();
-// Browsers built into apps have no «На экран «Домой»», so the game must first open in the real one.
+const phoneHelp=()=>!!HOME_PAGE&&touchGuess&&!installed();
+const iconHelp=()=>phoneHelp()&&!canFull();
 const inApp=()=>/Barcelona|Instagram|FBA[NV]|; wv\)/.test(navigator.userAgent)||isIOS()&&!/Safari\//.test(navigator.userAgent);
-let barsFrom='menu';
-function showBars(){if(pane!=='bars')barsFrom=pane;screenMenu('bars')}
+const atHome=()=>self===top&&location.href.includes(HOME_PAGE);
+let barsFrom='menu',barsPhone='';
+function showBars(phone){if(pane!=='bars'){barsFrom=pane;barsPhone=isIOS()?'ios':'android'}if(phone)barsPhone=phone;screenMenu('bars')}
 function barsHTML(){
- const ios=isIOS(),app=inApp(),link='https://'+HOME_PAGE+'#home',steps=[];
- if(app||self!==top||!location.href.includes(HOME_PAGE)){
-  const href=!app?link:ios?'x-safari-'+link:'intent://'+HOME_PAGE+'#Intent;scheme=https;end';
-  steps.push('<a class="primary" target="_top" href="'+href+'">'+(app?'Открыть игру в '+(ios?'Safari':'браузере'):'Открыть страницу для установки')+ARROW+'</a>'+
-   (app?'<small>Не открылось? Нажми <b>•••</b> в углу экрана и выбери «Открыть в браузере».</small>':''))
+ const ios=barsPhone==='ios',mine=ios===isIOS(),app=inApp(),home=atHome(),steps=[];
+ const go=text=>'<a class="primary" target="_top" href="https://'+HOME_PAGE+'#home">'+text+ARROW+'</a>';
+ const menu='нажми <b>•••</b> или <b>⋮</b> в углу экрана и выбери <b>Открыть в браузере</b>';
+ const copy='<small>Нет такого пункта? <button class="copylink" data-act="copylink">Скопируй ссылку</button> и вставь её в '+(ios?'Safari':'Chrome')+'.</small>';
+ const icon='<span>Запускай игру со значка «Щиток»</span><small>Прогресс у значка свой, поэтому игра начнётся с первой главы.</small>';
+ let lead;
+ if(ios){
+  lead='Айфон не даёт играм прятать строки браузера. Со значка на экране «Домой» игра открывается без них, как приложение.';
+  if(app&&!home)steps.push(go('Открыть страницу игры'),'<span>На ней '+menu+'</span>'+copy,'<span>В Safari игра подскажет, что нажать дальше</span>');
+  else if(app)steps.push('<span>Сначала '+menu+'</span>'+copy,'<span>В Safari игра подскажет, что нажать дальше</span>');
+  else{
+   if(!home)steps.push(go('Открыть страницу игры'));
+   steps.push('<span>Внизу экрана нажми <b>Поделиться</b> '+SHARE_ICON.replace('<svg','<svg class="share"')+' или сначала <b>•••</b>, если этой кнопки не видно</span>','<span>Выбери <b>На экран «Домой»</b>, потом <b>Добавить</b></span>',icon)
+  }
+ }else{
+  lead='На Андроиде игра разворачивается на весь экран сама, когда нажимаешь «Играть». Внутри приложений вроде Threads это может не сработать, поэтому открой её в браузере.';
+  if(app)steps.push('<span>Сначала '+menu+'</span>'+copy,'<span>В браузере запусти игру ещё раз и нажми <b>Играть</b></span>');
+  else if(mine&&canFull()){
+   lead='На Андроиде игра разворачивается на весь экран сама, когда нажимаешь «Играть». Если строки браузера вернулись, разверни её снова.';
+   steps.push('<button class="primary" data-act="fs">Развернуть игру'+ARROW+'</button>')
+  }else steps.push('<span>Открой игру в Chrome</span>','<span>Нажми <b>Играть</b>, и строки браузера исчезнут</span>');
+  if(home&&!app)steps.push(installEvt?'<button class="secondary" data-act="install">'+APP_ICON.replace('<svg','<svg class="share"')+'Добавить значок игры</button>':'<span>Чтобы запускать игру со значка, в меню браузера <b>⋮</b> выбери <b>Добавить на главный экран</b></span>')
  }
- if(ios)steps.push('<span>Внизу экрана нажми <b>Поделиться</b> '+SHARE_ICON.replace('<svg','<svg class="share"')+' или сначала <b>•••</b>, если этой кнопки не видно</span>','<span>Выбери <b>На экран «Домой»</b>, потом <b>Добавить</b></span>');
- else steps.push('<span>В меню браузера <b>⋮</b> выбери <b>Добавить на главный экран</b></span>');
- steps.push('<span>Запускай игру со значка «Щиток»</span><small>Прогресс у значка свой, поэтому игра начнётся с первой главы.</small>');
- return head('Квартира 47','На весь экран')+'<p class="copy">'+(ios?'Айфон не даёт играм прятать строки браузера. ':'Этот браузер не умеет прятать свои строки. ')+'Со значка на экране «Домой» игра открывается без них, как приложение.</p><ol class="steps">'+steps.map(x=>'<li>'+x+'</li>').join('')+'</ol>'+navBack
+ const tab=(k,text)=>'<button data-act="bars-'+k+'" aria-pressed="'+(barsPhone===k)+'">'+text+'</button>';
+ return head('Квартира 47','На весь экран')+'<div class="phones">'+tab('ios','Айфон')+tab('android','Андроид')+'</div><p class="copy">'+lead+'</p><ol class="steps">'+steps.map(x=>'<li>'+x+'</li>').join('')+'</ol>'+navBack
 }
+function copyLink(b){
+ const link='https://'+HOME_PAGE+(barsPhone==='ios'?'#home':''),done=ok=>{const p=b.closest('small');p.innerHTML=ok?'<b>Ссылка скопирована.</b> Открой '+(barsPhone==='ios'?'Safari':'Chrome')+' и вставь её в строку адреса.':'Не скопировалось. Адрес игры: <b class="address">'+HOME_PAGE+'</b>'};
+ const t=document.createElement('textarea');t.value=link;t.readOnly=true;t.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;font-size:16px;opacity:.01;-webkit-user-select:text;user-select:text';
+ document.body.append(t);t.focus({preventScroll:true});t.setSelectionRange(0,link.length);
+ let ok=false;try{ok=document.execCommand('copy')}catch(e){}
+ t.remove();
+ if(ok)done(true);
+ else try{navigator.clipboard.writeText(link).then(()=>done(true),()=>done(false))}catch(e){done(false)}
+}
+// The button and the hint follow the screen: a player can leave full screen at any time.
+function fsButton(){document.body.classList.toggle('nofs',!canFull()&&!iconHelp()||installed())}
+matchMedia('(display-mode: fullscreen)').addEventListener?.('change',()=>{fsButton();if(pane==='launch'&&!$('panels').hidden)screenMenu('launch')});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(pane==='launch'&&!$('panels').hidden)screenMenu('launch')});
 addEventListener('appinstalled',()=>{installEvt=null;if(pane==='launch')screenMenu('launch')});
 const SHARE_ICON='<svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M12 14.5V3M7.8 7.2 12 3l4.2 4.2M8.5 10.5H6v10.5h12V10.5h-2.5"/></svg>';
@@ -4045,7 +4079,7 @@ const APP_ICON='<svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><rect x=
 function installHTML(){
  if(installed())return '';
  if(installEvt)return '<button class="install" data-act="install">'+APP_ICON+'<span><b>Установить как приложение</b>　Игра будет открываться в своём окне, без браузера</span></button>';
- if(iconHelp())return '<button class="install" data-act="bars">'+APP_ICON+'<span><b>Играть без строк браузера</b></span></button>';
+ if(phoneHelp())return '<button class="install" data-act="bars">'+APP_ICON+'<span><b>Играть без строк браузера</b></span></button>';
  return ''
 }
 const TOUCH_HELP='<div class="lines"><span><kbd>Слева</kbd></span><span>Тяни для ходьбы, дальше — для бега</span><span><kbd>Правый палец</kbd></span><span>Осмотреться</span><span><kbd>Двойной тап</kbd></span><span>Выровнять взгляд</span><span><kbd>+</kbd> <kbd>−</kbd></span><span>Ярче и тусклее</span><span>У двери</span><span>Коснись значка двери</span><span>Свет погас</span><span>Удерживай молнию, чтобы заменить предохранитель</span><span>Сверху справа</span><span>План, дневник и пауза</span></div>';
@@ -4129,10 +4163,12 @@ function pause(){
 }
 function full(){
  if(iconHelp()){showBars();return}
+ const fail=()=>{if(phoneHelp())showBars();else $('fsLabel').textContent='Используй меню браузера'};
  try{
-  const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
-  if(p)p.catch(()=>{$('fsLabel').textContent='Используй меню браузера'})
- }catch(e){$('fsLabel').textContent='Используй меню браузера'}
+  if(document.fullscreenElement){document.exitFullscreen();return}
+  const d=document.documentElement,p=(d.requestFullscreen||d.webkitRequestFullscreen).call(d);
+  if(p)p.then(()=>{if(touchGuess)try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}},fail)
+ }catch(e){fail()}
 }
 // Local character viewer. Own pose, lighting, time and render buffers.
 // Menus and any paused level keep their original state.
@@ -4265,6 +4301,7 @@ function action(name){
   case 'install':if(installEvt){const ev=installEvt;installEvt=null;ev.prompt();ev.userChoice.finally(()=>screenMenu(pane))}break;
   case 'launch':setTouch(pickTouch);save('touch',+pickTouch);if(pickTouch)goFull();screenMenu('menu');break;
   case 'bars':showBars();break;
+  case 'bars-ios':case 'bars-android':showBars(name.slice(5));break;
   case 'back':screenMenu(pane==='faces'?'options':pane==='bars'?barsFrom:state);break;
   case 'study':openStudy();break;
   case 'audio':testSound();break;
@@ -4289,6 +4326,7 @@ $('sheet').addEventListener('click',e=>{
   return
  }
  if(b.dataset.chapter){curLevel=+b.dataset.chapter;begin()}
+ else if(b.dataset.act==='copylink')copyLink(b);
  else if(b.dataset.act)action(b.dataset.act)
 });
 $('sheet').addEventListener('input',e=>{
@@ -4609,8 +4647,8 @@ function loadImage(url){
 }
 function init(){
  touchMode=!!saved('touch',touchGuess?1:0);pickTouch=touchMode;document.body.classList.toggle('touch',touchMode);
- document.body.classList.toggle('nofs',!canFull()&&!iconHelp()||installed());
- resize();overlay('menu');screenMenu('launch');if(location.hash==='#home'&&iconHelp())showBars();stickRest();
+ fsButton();
+ resize();overlay('menu');screenMenu('launch');if(location.hash==='#home'&&phoneHelp())showBars();stickRest();
  const film=document.createElement('canvas');film.width=film.height=128;
  let c=film.getContext('2d'),g=c.createImageData(128,128);
  for(let i=0;i<g.data.length;i+=4){let v=Math.random()*229|0;g.data.set([v,v,v,255],i)}
