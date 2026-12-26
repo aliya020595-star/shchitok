@@ -333,11 +333,7 @@ button.install:hover{border-color:var(--amber)}
 #closetBlack{position:absolute;inset:0;background:#020101;opacity:0}
 #hold{position:absolute;left:50%;bottom:6.3%;transform:translateX(-50%);width:min(calc(var(--vw)*46),460px);text-align:center;text-shadow:0 1px 4px #000,0 0 12px #000}
 #holdName{font:400 clamp(20px,calc(var(--vw)*1.8),33px)/1.2 var(--serif)}
-#holdBar{position:relative;height:12px;margin:14px 0 7px;border-radius:7px;background:#120d0ad9;border:1px solid #e9dbc455}
-#holdZone{position:absolute;top:0;bottom:0;border-radius:6px;background:#9bcabd66;box-shadow:inset 0 0 0 1px #9bcabdcc}
-#holdMark{position:absolute;top:-6px;bottom:-6px;width:6px;margin-left:-3px;border-radius:4px;background:#fff3d9;box-shadow:0 0 9px #ffdca0,0 0 2px #000}
-#holdBar.bad #holdZone{background:#9bcabd26}#holdBar.bad #holdMark{background:var(--red);box-shadow:0 0 12px var(--red)}
-#holdEnds{display:flex;justify-content:space-between;color:#cfc4b2;font-size:clamp(11px,calc(var(--vw)*.82),14px)}
+#heartLine{display:block;width:100%;height:78px;margin-top:10px;border-radius:9px;box-shadow:0 0 0 1px #e9dbc433}
 #holdEars{display:grid;grid-template-columns:auto 1fr;gap:11px;align-items:center;margin-top:11px;font-size:clamp(12px,calc(var(--vw)*.92),16px);color:#ded6c5}
 #holdEars i{display:block;height:4px;border-radius:3px;background:#ede4d133;overflow:hidden}
 #holdEar{display:block;height:100%;background:currentColor;transform-origin:left;transform:scaleX(0)}
@@ -345,7 +341,7 @@ button.install:hover{border-color:var(--amber)}
 #ui.inCloset #hotkeys,#ui.inCloset #aim,body.touch #ui.inCloset #stick{visibility:hidden}
 body.touch #hold{bottom:calc(var(--sb) + 8px);width:min(calc(var(--vw)*50),420px)}
 body.touch #holdName{display:none}
-@media(max-height:570px){#holdBar{margin:8px 0 5px}#holdEars{margin-top:7px}#holdTip{margin-top:6px}}
+@media(max-height:570px){#heartLine{height:62px;margin-top:6px}#holdEars{margin-top:7px}#holdTip{margin-top:6px}}
 </style>
 </head>
 <body>
@@ -370,7 +366,7 @@ body.touch #holdName{display:none}
    <div class="rule" id="runbar"><div id="run"></div></div>
   </div>
   <div id="prompt"></div>
-  <div id="hold" hidden><div id="holdName">Придержи дверцу</div><div id="holdBar"><i id="holdZone"></i><b id="holdMark"></b></div><div id="holdEnds"><span>стукнет</span><span>откроется</span></div><div id="holdEars"><span>Он слышит</span><i><em id="holdEar"></em></i></div><div id="holdTip"></div></div>
+  <div id="hold" hidden><div id="holdName">Успокой сердце</div><canvas id="heartLine"></canvas><div id="holdEars"><span>Он слышит</span><i><em id="holdEar"></em></i></div><div id="holdTip"></div></div>
   <div id="hotkeys"><kbd>J</kbd> Дневник<br><kbd>M</kbd> План квартиры<br><kbd>Esc</kbd> Пауза</div>
   <div id="plan" hidden><div class="eyebrow">План квартиры</div><canvas id="mm"></canvas><div id="legend"><span class="cool">Светло</span>　 ·　 <span class="warm">Темно</span>　 ·　 ◇ Выключатель　 ·　 ▯ Шкаф　 ·　 × Нет проводки　 ·　 <span class="warn">Дверь</span><br><span id="mapTip"></span></div></div>
   <div id="touch">
@@ -966,6 +962,105 @@ vec3 bounce(vec2 p){
  for(int i=0;i<4;i++){ivec2 d=ivec2(i&1,i>>1);float w=(d.x==1?f.x:1.-f.x)*(d.y==1?f.y:1.-f.y);vec4 t=texelFetch(uGrid,b+d,0);s+=vec4(t.rgb,1.)*t.a*w;}
  return s.rgb/max(s.a,.0001);
 }
+
+#ifndef YARD
+#define YARD
+// The yard: every pixel of the glass sends a ray out into a small night courtyard,
+// so houses, balconies and trees shift against each other as the player moves.
+const float YG=-4.14,YS=1.62,YP=.9;
+float yb(float x,float a,float b,float e){return smoothstep(a-e,a+e,x)*(1.-smoothstep(b-e,b+e,x));}
+float yn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+vec3 yLamp;
+vec3 yLight(vec3 p,float up){vec3 q=yLamp-p;float r=dot(q,q);return vec3(.050,.066,.090)*(.7+.3*up)+vec3(1.,.60,.25)*(.95/(1.+.085*r));}
+// A wall of flats on the plane y=Y. The answer is a colour and the distance to it.
+vec4 yBlock(vec3 o,vec3 d,float Y,float x0,float x1,float sd,float px,bool swap){
+ float t=(Y-o.y)/d.y;if(t<=0.)return vec4(-1.);
+ float tb=(Y-.62-o.y)/d.y,top=YP+5.*YS;vec3 p=o+d*tb;vec2 q=vec2(p.x-x0,p.z-YG),c=vec2(floor(q.x/1.9),floor((q.y-YP)/YS)),f=vec2(q.x-c.x*1.9,q.y-YP-c.y*YS);
+ float e=px*tb/max(.25,abs(d.y));bool stair=mod(c.x,5.)==2.;vec3 l;
+ float side=mod(c.x,5.);bool bal=(side==1.||side==3.)&&c.y>=1.&&c.y<5.&&q.x>0.&&p.x<x1;
+ if(tb>0.&&bal){
+  float h=hash(c+sd),glaz=step(.62,h),in_=yb(f.x,.16,1.74,e*.6)*yb(f.y,-.10,glaz>0.?1.42:.66,e*.6);
+  if(in_>.5){
+   l=yLight(swap?p.yxz:p,0.);vec3 b=mix(vec3(.42,.44,.43),h<.3?vec3(.24,.36,.34):h<.48?vec3(.47,.36,.24):vec3(.36,.39,.44),.7)*(.72+.5*yn(vec2(q.x*3.,q.y*7.)));
+   b*=1.-.38*(1.-yb(fract(f.x*7.),.1,.9,.08+e*7.))*step(f.y,.66);b*=1.-.55*yb(f.y,-.1,-.02,e);b=mix(b,vec3(.66,.71,.77),yb(f.y,.61,.68,e)*(1.-glaz));
+   if(glaz>0.&&f.y>.68){float fr=yb(fract((f.x-.16)/.395),.08,.92,.03+e*2.5)*yb(f.y,.73,1.36,e);b=mix(b,vec3(.05,.07,.09),fr);
+    if(fract(h*57.)<.3)return vec4(mix(b*l*1.5,vec3(.95,.55,.24)*.24,fr),tb);}
+   return vec4(b*l*1.5,tb);
+  }
+ }
+ p=o+d*t;q=vec2(p.x-x0,p.z-YG);if(q.x<0.||p.x>x1||q.y<0.||q.y>top+.34)return vec4(-1.);
+ e=px*t/max(.25,abs(d.y));l=yLight(swap?p.yxz:p,0.);
+ if(q.y>top)return vec4(mix(vec3(.30,.31,.32),vec3(.72,.78,.85),smoothstep(top+.16,top+.22,q.y))*l*1.3,t);
+ c=vec2(floor(q.x/1.9),floor((q.y-YP)/YS));side=mod(c.x,5.);stair=side==2.;
+ float yy=q.y-YP-(stair?YS*.5:0.);c.y=floor(yy/YS);f=vec2(q.x-c.x*1.9,yy-c.y*YS);
+ // silicate brick, seams, streaks under the sills
+ float soot=yn(vec2(q.x*1.3,q.y*.35)+sd),fine=yn(q*vec2(9.,16.));
+ vec3 w=mix(vec3(.50,.47,.42),vec3(.40,.385,.36),soot)*(.86+.24*fine);
+ w*=1.-.16*(1.-yb(fract(q.y/YS-YP/YS),.03,.97,.012+e));w*=mix(1.,.72,smoothstep(1.6,.1,q.y));
+ if(q.y<YP)w=vec3(.27,.26,.25)*(.8+.4*fine);
+ vec3 r=w*l*1.5;
+ float hw=stair?.30:.47,ya=stair?.42:.46,yb1=stair?1.06:1.36;bool win=c.y>=0.&&(stair?c.y<4.:c.y<5.);
+ if(win){
+  float dx=abs(f.x-.95),out_=yb(f.y,ya-.05,yb1+.05,e)*(1.-smoothstep(hw+.05-e,hw+.05+e,dx)),gl=yb(f.y,ya,yb1,e)*(1.-smoothstep(hw-e,hw+e,dx));
+  float bar=(1.-smoothstep(.022,.022+e*1.4,abs(f.x-(stair?.95:1.06))))+(stair?0.:step(1.06,f.x)*(1.-smoothstep(.016,.016+e*1.4,abs(f.y-1.12))));
+  r=mix(r,vec3(.60,.60,.57)*l*1.5,out_);r=mix(r,vec3(.70,.76,.84)*l*1.5,yb(f.y,ya-.09,ya-.03,e)*(1.-smoothstep(hw+.06-e,hw+.06+e,dx)));
+  float h=hash(c*1.7+sd*3.1),k=fract(h*91.7);
+  vec3 g=vec3(.012,.018,.026)+vec3(.02,.028,.04)*smoothstep(ya,yb1,f.y);
+  if(stair)g=vec3(.62,.50,.27)*(.16+.12*k)*(.8+.2*sin(uTime*(k>.8?21.:0.)));
+  else if(h<.17){
+   // Somebody is awake: curtains, a lamp, now and then the blue of a television.
+   vec3 tint=k<.55?vec3(1.,.62,.28):k<.8?vec3(1.,.76,.48):vec3(.36,.52,.80)*(.75+.25*sin(uTime*5.+3.*sin(uTime*2.3)));
+   float cur=smoothstep(.12,.36,dx+.05*sin(f.y*5.+k*9.)),fold=.72+.28*sin(f.x*46.+k*30.);
+   g=tint*(.26+.30*exp(-6.*dot(vec2(f.x-.95,f.y-1.16),vec2(f.x-.95,f.y-1.16))))*mix(1.,.42*fold,cur);
+   g*=1.-.8*yb(f.y,ya,ya+.13+.05*sin(f.x*9.+k*8.),.03)*step(.4,k);
+  }
+  r=mix(r,g,gl*(1.-clamp(bar,0.,1.)*.75));
+ }
+ // the entrance: canopy, door and a bulb over it
+ if(stair&&q.y<1.7){
+  float dx=q.x-floor(q.x/1.9)*1.9-.95,bulb=length(vec2(dx,q.y-1.42));
+  r=mix(r,vec3(.09,.075,.06)*(1.+l*4.),yb(dx,-.34,.34,e)*yb(q.y,0.,1.22,e));r=mix(r,vec3(.55,.58,.62)*l*1.6,yb(dx,-.62,.62,e)*yb(q.y,1.5,1.6,e));
+  r+=vec3(1.,.72,.38)*(.035/(.03+bulb*bulb*1.7));
+ }
+ return vec4(r,t);
+}
+float yTree(vec3 o,vec3 d,float Y,float X,float hgt,float flip,float px){
+ float t=(Y-o.y)/d.y;vec3 p=o+d*t;vec2 q=vec2((p.x-X)/(hgt*.74)*flip+.5,1.-(p.z-YG)/hgt);if(q.x<.01||q.x>.99||q.y<.01||q.y>.995)return 0.;
+ float g=px*t/hgt;return 1.-smoothstep(.25,.75,textureGrad(uHdA,vec3(vec2(1024.+q.x*512.,q.y*692.+4.)/2048.,3.),vec2(g*.34,0.),vec2(0.,g*.34)).r);
+}
+vec3 yard(vec3 o,vec3 d,float id){
+ float px=length(fwidth(d))*.5+.0002,m=hash(vec2(id,3.7))<.5?-1.:1.,sd=floor(hash(vec2(id,1.3))*40.);o.x*=m;d.x*=m;
+ yLamp=vec3(-1.5,13.4,YG+4.9);
+ float az=d.x/d.y;vec3 c=mix(vec3(.052,.050,.056),vec3(.014,.021,.034),smoothstep(-.02,.45,d.z))+vec3(.030,.016,.006)*exp(-max(d.z,0.)*9.);
+ c*=.8+.4*yn(vec2(az*2.,d.z*7.)+uTime*.012);float T=300.;
+ if(d.z<-.002){
+  float t=(YG-o.z)/d.z;vec3 p=o+d*t;T=t;float n=yn(p.xy*.8),n2=yn(p.xy*4.),e=px*t/max(.05,-d.z);
+  vec3 s=mix(vec3(.60,.66,.75),vec3(.44,.47,.52),n*.7)*(.86+.2*n2);
+  // the drive along the entrances, wheel ruts and a trodden path
+  float road=yb(p.y,18.1,21.3,.25+e*.2);s=mix(s,vec3(.21,.21,.22)+.14*n2,road*.85);s=mix(s,s*.62,road*(yb(abs(p.y-19.7),.55,.85,.1)));
+  s=mix(s,vec3(.30,.29,.29),(1.-smoothstep(.25,.55,abs(p.x-1.1-.9*sin(p.y*.4))))*.6);
+  vec3 q=yLamp-p;c=s*(yLight(p,1.)+vec3(1.,.60,.25)*(1.5*q.z/(2.+pow(dot(q,q),1.12))))*1.25;
+ }
+ vec4 b=yBlock(o,d,23.5,-19.,28.,sd,px,false);if(b.w>0.&&b.w<T){c=b.rgb;T=b.w;}
+ // the next house stands across the yard: its long side runs away from the window
+ vec4 a=yBlock(o.yxz,d.yxz,5.4,8.6,21.,sd+7.,px,true);if(d.x>0.&&a.w>0.&&a.w<T){c=a.rgb*vec3(1.05,.97,.92);T=a.w;}
+ float te=(8.6-o.y)/d.y;vec3 g=o+d*te;if(g.x>5.4&&g.z>YG&&g.z<YG+YP+5.*YS+.34&&te<T){
+  float br=yn(vec2(g.x*2.,g.z*.5)+sd);vec3 w=mix(vec3(.45,.30,.23),vec3(.36,.25,.20),br)*(.8+.3*yn(g.xz*vec2(8.,20.)));w=mix(w,vec3(.7,.76,.83),smoothstep(0.,.05,g.z-(YG+YP+5.*YS+.16)));c=w*yLight(g,0.)*1.4;T=te;}
+ float haze=1.-exp(-T*.012);c=mix(c,vec3(.040,.040,.048),haze);
+ // trees, from the far one to the near one
+ float k;
+ if(T>17.){k=yTree(o,d,17.,4.1,6.6,-1.,px);c=mix(c,vec3(.020,.019,.021)+vec3(.05,.03,.014),k*.95);}
+ float tl=(yLamp.y-o.y)/d.y;vec3 lp=o+d*tl;
+ if(tl<T){float e=px*tl;c=mix(c,vec3(.05,.045,.04),(1.-smoothstep(.045,.045+e*2.,abs(lp.x-yLamp.x-.5)))*step(lp.z,yLamp.z+.12));c=mix(c,vec3(.05,.045,.04),yb(lp.x,yLamp.x-.1,yLamp.x+.5,e)*(1.-smoothstep(.03,.03+e*2.,abs(lp.z-yLamp.z-.12))));}
+ float r=length(lp-yLamp);if(tl<T+1.){c+=vec3(1.,.62,.27)*(.022/(.012+r*r)+.10*exp(-r*1.15)+.030*exp(-r*.33));}
+ if(T>11.){k=yTree(o,d,11.,-3.9,7.4,1.,px);c=mix(c,vec3(.017,.016,.018)+vec3(.035,.02,.009),k);}
+ if(T>6.5){k=yTree(o,d,6.5,2.5,6.2,-1.,px);c=mix(c,vec3(.011,.012,.015),k*.98);}
+ // snow in the air
+ for(int i=0;i<4;i++){float D=2.2+float(i)*3.1;if(D>T)break;vec3 p=o+d*(D-o.y)/d.y;vec2 q=vec2(p.x+.25*sin(uTime*.5+p.z*.7+float(i)*2.)-uTime*.16,p.z+uTime*(.62+.07*float(i)))*(2.9-.25*float(i)),i2=floor(q);
+  float h=hash(i2+float(i)*17.);vec2 w=vec2(fract(h*37.),fract(h*71.))*.7+.15;float s=.009+.013*fract(h*13.),ee=px*D*2.9;c+=vec3(.42,.40,.40)*step(.52,h)*(1.-smoothstep(s,s+ee+.012,length(q-i2-w)))*(.35+.65/(1.+.05*dot(p-yLamp,p-yLamp)));}
+ return c;
+}
+#endif
 void main(){
  vec3 Ng=normalize(vNor),V=uEye-vPos;float d2=dot(V,V);V/=sqrt(d2);
  bool real=vTag.x>=64u;int hm=vTag.x<96u?int(vTag.x)-64:int(vTag.x)-91;
@@ -1037,8 +1132,19 @@ void main(){
    }else if(fin==42)c*=.08+min(1.6,p*2.4);
    else c*=.05+min(1.22,p*.95)*(.5+.62*facing*facing);
   }else if(fin==41){
-   // The street behind old glass.
-   vec3 r=bounce(vPos.xy+Ng.xy*.4);c=base*p*1.1+r*(.035+.4*pow(1.-facing,4.));
+   // The yard behind old glass.
+   vec3 n=normalize(vec3(-Ng.xy,0.)),tg=vec3(-n.y,n.x,0.),E=uEye;
+#ifdef MIRROR
+   E.z=-E.z;
+#endif
+   float lx=(vUv.x*2048.-1536.)/1004.*.78;vec3 D=normalize(vPos-E);vec2 mid=floor((vPos.xy-tg.xy*lx)*2.+.5);
+   vec3 oo=vec3(lx,0.,vPos.z),dd=vec3(dot(D,tg),max(.02,dot(D,n)),D.z);
+   vec3 r=bounce(vPos.xy+Ng.xy*.4);float rim=max(smoothstep(.36,.39,abs(abs(lx)-.195)*2.),0.);
+   c=yard(oo,dd,mid.x*3.1+mid.y*17.3)*2.60*p;
+   // frost in the corners of the panes and the room faintly on the glass
+   float fz=yn(vUv*vec2(150.,110.))*.6+yn(vUv*vec2(420.,300.))*.4,lo=smoothstep(.86,.55,vPos.z)*.55+smoothstep(.10,.0,abs(abs(lx)-.39))*.35+smoothstep(.07,0.,abs(lx))*.25;
+   c=mix(c,c*.55+vec3(.10,.115,.13)*(.25+1.1*dot(r,vec3(.33))),smoothstep(.62,1.05,lo+fz*.62)*.8);
+   c+=r*(.018+.4*pow(1.-facing,4.));
   }else c*=min(1.6,p*2.);
   o=vec4(c*uBeam*fog+fogC*(1.-fog),1.);return;
  }
@@ -1348,18 +1454,11 @@ void main(){
    const c=make(big,big),g=c.getContext('2d',CPU);g.scale(S,S);g.fillStyle='#b8ab90';g.fillRect(0,0,2048,2048);
    const old=make(512,512),o=old.getContext('2d',CPU);o.putImageData(new ImageData(new Uint8ClampedArray(tex[8].buffer.slice(0)),512,512),0,0);
    g.imageSmoothingQuality='high';g.drawImage(old,0,8,512,440,0,0,1000,680);
-   { // night
-    const G2=g,x0=1024,w=1024,h=700,small=make(256,175);{const g=small.getContext('2d',CPU);g.scale(.25,.25);g.translate(-x0,0);
-    let q=g.createLinearGradient(0,0,0,h);q.addColorStop(0,'#0a1420');q.addColorStop(.55,'#1b2a38');q.addColorStop(.8,'#31404a');q.addColorStop(1,'#1c262c');g.fillStyle=q;g.fillRect(x0,0,w,h);
-    const house=(x,y,W,H,col,p,lit)=>{g.fillStyle=col;g.fillRect(x,y,W,H);for(let a=x+16;a<x+W-18;a+=p)for(let b=y+18;b<y+H-14;b+=p*1.08){const r=R();g.fillStyle=r<lit?pick2(['#d79a4a','#c98534','#b9b28a','#8fb0b8']):'rgba(6,11,16,.75)';g.fillRect(a,b,p*.46,p*.52);if(r<lit){g.fillStyle='rgba(20,12,5,.5)';g.fillRect(a+p*.21,b,p*.03,p*.52)}}};
-    house(x0+30,190,330,520,'#131d26',30,.07);house(x0+420,265,210,450,'#18232c',26,.1);house(x0+690,130,360,580,'#0f181f',37,.055);
-    q=g.createRadialGradient(x0+548,520,4,x0+548,520,190);q.addColorStop(0,'rgba(255,190,105,.95)');q.addColorStop(.08,'rgba(240,160,75,.5)');q.addColorStop(1,'rgba(200,120,50,0)');g.fillStyle=q;g.fillRect(x0,300,w,400);
-    g.strokeStyle='#090e12';g.lineCap='round';
-    const twig=(x,y,a,l,t)=>{if(t<.7)return;const X=x+Math.cos(a)*l,Y=y+Math.sin(a)*l;g.lineWidth=t;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke();twig(X,Y,a-.24-R()*.35,l*(.7+R()*.18),t*.68);twig(X,Y,a+.2+R()*.4,l*(.66+R()*.2),t*.64)};
-    twig(x0+205,710,-1.5,150,17);twig(x0+840,720,-1.68,140,15)}
-    G2.save();G2.beginPath();G2.rect(x0,0,w,h);G2.clip();G2.drawImage(small,0,0,256,175,x0,0,w,h);
-    for(let i=0;i<360;i++){g.fillStyle='rgba(200,220,232,'+(.04+R()*.12)+')';g.beginPath();g.arc(x0+R()*w,R()*h,1+R()*2.6,0,TAU);g.fill()}
-    g.restore()
+   { // bare trees for the yard behind the windows: dark branches on white
+    g.save();g.beginPath();g.rect(1024,0,1024,700);g.clip();g.fillStyle='#fff';g.fillRect(1024,0,1024,700);g.strokeStyle='#000';g.lineCap='round';
+    const twig=(x,y,a,l,t)=>{const X=x+Math.cos(a)*l,Y=y+Math.sin(a)*l;g.lineWidth=Math.max(1.1,t);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo((x+X)/2+(R()-.5)*l*.22,(y+Y)/2+(R()-.5)*l*.16,X,Y);g.stroke();
+     if(t<1.15||l<9)return;const n=t>6?3:2;for(let i=0;i<n;i++){const s=i===0?-1:i===1?1:0;twig(X,Y,a+s*(.2+R()*.42)+(R()-.5)*.16+(-1.57-a)*.12,l*(.66+R()*.24),t*(s?.6+R()*.1:.72))}};
+    twig(1280,700,-1.56,150,19);g.restore()
    }
    { // spines
     const books=[['ЧЕХОВ','Рассказы'],['ГОГОЛЬ','Вий'],['ТОЛСТОЙ','Война и мир'],['ПУШКИН','Повести'],['ТУРГЕНЕВ','Записки охотника'],['ЛЕРМОНТОВ','Стихи'],['ДОСТОЕВСКИЙ','Бесы'],['ЛЕСКОВ','Избранное'],['ТОЛСТОЙ','Воскресение'],['ФЕТ','Лирика'],['ТЮТЧЕВ','Стихотворения'],['ГОНЧАРОВ','Обломов'],['ДАЛЬ','Словарь'],['БЛОК','Лирика'],['ДОСТОЕВСКИЙ','Идиот'],['СПРАВОЧНИК','Электрика'],['ГОГОЛЬ','Мёртвые души'],['НЕКРАСОВ','Поэмы'],['БУНИН','Рассказы'],['КУПРИН','Повести'],['АТЛАС','Мира'],['ОСТРОВСКИЙ','Гроза'],['ГЮГО','Отверженные'],['ДИККЕНС','Рассказы']];
@@ -1736,8 +1835,13 @@ void main(){
   const cam=camera();G.blobs.length=0;
   // The creature first: its contact shadows are drawn together with the room.
   let m=foe||departing||apparition,key=[P.x,P.y,eye];faces=[];
-  if(m&&lengthTo(m)<13&&los(P.x,P.y,m.x,m.y))neighbor(m,m===apparition);
-  loadActor(faces);faces=[];
+  const reuse=!!m&&!!m.peer&&hide?.phase==='listen'&&G.peer===m&&G.slow&&!G.reused&&actor.count>0;G.reused=reuse;
+  if(!reuse){
+   const from=performance.now();
+   if(m&&lengthTo(m)<13&&los(P.x,P.y,m.x,m.y))neighbor(m,m===apparition);
+   loadActor(faces);G.peer=m&&m.peer?m:null;G.slow=touchMode||performance.now()-from>6
+  }
+  faces=[];
   if(m&&actor.count){let v=0;for(const l of mimicLamps(m)){const w=l.power/(.6+sq(l.x-m.x)+sq(l.y-m.y));if(w>v){v=w;key=[l.x,l.y,l.z]}}}
   lampData();bake(world.fresh?MAXL:3);world.fresh=false;
   castActor(m);
@@ -2838,6 +2942,7 @@ function selectFace(){activeFace=3}
 function faceTile(m,mirage){
  if(activeFace!==3)return [0,0,1,2,4,5][activeFace];
  if(caught)return scareTime>.145?3:2;
+ if(m.peer&&!mirage)return 3;
  const time=mirage?m.watched:m.held;
  return ((time>.255&&time<.49)||(time>1.46&&time<1.64)||(m.pounce>.27&&m.pounce<.51))?3:2
 }
@@ -3116,7 +3221,7 @@ function tenantTick(m,dt){
   r[rate]=(r[rate]+acc*dt)/(1+2*damp*omega*dt);
   r[key]+=r[rate]*dt
  };
- const dx=m.x-r.x,dy=m.y-r.y,speed=m.seek?.step==='listen'?0:Math.hypot(dx,dy)/Math.max(.001,dt);
+ const dx=m.x-r.x,dy=m.y-r.y,speed=m.peer||m.seek?.step==='listen'?0:Math.hypot(dx,dy)/Math.max(.001,dt);
  const track=speed>.09?Math.atan2(dy,dx)+(m.retiring?PI:0):gaze;
  r.x=m.x;r.y=m.y;r.clock+=dt;
  r.gaze+=wrap(gaze-r.gaze);
@@ -3240,6 +3345,7 @@ function tenantFrame(m,r,mirage,dt=0){
  return {point,vector,anchor,fx,fy,phase,c:N[2],z0:o[2]}
 }
 function neighbor(m,mirage){
+ if(!mirage&&m.peer&&hide&&hide.phase!=='out')return classicNeighbor(m,false);
  if(mirage)return classicNeighbor(m,true);
  if(settings.model===0)return classicNeighbor(m,mirage);
  if(settings.model===1)return angularMesh(m,mirage);
@@ -4433,6 +4539,14 @@ function earlierNeighbor(m,mirage){
 }
 
 
+// How the hair lies over the face when he listens at the wardrobe.
+const PEER=[
+ {n:210,w:.0048,tilt:.1,x:0,fill:1.5,part:(u,q)=>0},
+ {n:170,w:.0046,tilt:.08,x:-.038,fill:2,part:(u,q)=>u>.02&&u<.95?(u<.45?-.3:Math.min(.42,.9-u))*(.8+.4*q):q>.94&&u<.02?.42:0},
+ {n:40,w:.0032,tilt:.1,x:-.004,fill:1.9,part:(u,q)=>0},
+ {n:180,w:.0046,tilt:-.06,x:0,z:.075,fill:2.1,from:.5,part:(u,q)=>Math.abs(u)<.62?(u<0?-1:1)*(.62-.7*Math.abs(u))*(.75+.5*q):0}
+];
+let peerLook=2;const HAIR_GAIN=9;
 function classicNeighbor(m,mirage){
  const D=Math.max(.001,lengthTo(m)),fx=(P.x-m.x)/D,fy=(P.y-m.y)/D;
  const fr=mimicFrame(m,mirage,fx,fy),O=fr.o,Nv=fr.N,Av=fr.A,Bv=fr.B;
@@ -4443,7 +4557,8 @@ function classicNeighbor(m,mirage){
  const t=elapsed,walk=m.walk||0,move=m.move||0,held=m.held||0;
  const l=lightAt(m.x,m.y),nearby=clamp(1-D/4),sc=caught&&!mirage?clamp((scareTime-.04)*13):0;
  const fade=(1-(m.fade||0))*(mirage?clamp(1-.64*m.hide):1);
- const lit=fade*(.16+nearby*.1+Math.min(.1,l*.12)+sc*.16);
+ const lk=mirage||caught?0:m.peer||0,look=lk?PEER[peerLook]:null;
+ const lit=fade*(.16+nearby*.1+Math.min(.1,l*.12)+sc*.16)*(1-.3*lk);
  const far=D>5,K={lit,amb:shade,gain:fade,lamps:mimicLamps(m),sides:touchMode?(D<2.2?7:far?4:5):D<2.2?9:far?5:7,spec:.2,shine:16,sss:.14,hair:[.024,.021,.02]};
  const SKIN=[.62,.57,.52],HANDC=[.55,.49,.44],NAIL=[.3,.26,.21],BRUISE=[.52,.41,.45],CLOTH=[.2,.19,.172];
  const flat=mirage||caught?0:clamp((m.climb||0)*1.4);
@@ -4454,10 +4569,10 @@ function classicNeighbor(m,mirage){
  const phase=t+(m.gaitSeed||0),breath=Math.sin(phase*2.37),shift=Math.sin(phase*1.58);
  const twitch=Math.pow(Math.max(0,Math.sin(phase*2.03+.9*Math.sin(phase*1.41))),16);
  const pull=back?Math.exp(-2.8*m.elapsedBack):0;
- const lean=(.051*dir+.028*shoe+.026*shift+.033*dir*twitch-.02*dir*shove)*(1-sc);
+ const lean=(.051*dir+.028*shoe+.026*shift+.033*dir*twitch-.02*dir*shove)*(1-sc)*(1-.8*lk);
  const sway=.009*breath+.019*move*Math.sin(2*w+.4),low=.18*flat;
- const waist=mix(.64+sway-.07*move-.127*sc,.5-low+.021*shoe-.026*shove,archBody);
- const shoulder=mix(.985+sway-.1*move-.052*shove-.21*sc+.031*watch+.037*pull,.49-low-.034*shoe+.016*breath-.051*shove,archBody);
+ const waist=mix(.64+sway-.07*move-.127*sc,.5-low+.021*shoe-.026*shove-.127*lk,archBody);
+ const shoulder=mix(.985+sway-.1*move-.052*shove-.21*sc-.21*lk+.031*watch+.037*pull,.49-low-.034*shoe+.016*breath-.051*shove,archBody);
  const hipX=mix(-.032*dir-.041*shoe-.022*shift,.163*dir-.032*shoe,archBody);
  const hipY=mix(-.15,-.46,archBody),chestX=mix(lean,-.068*dir+.041*shoe,archBody);
  const chestY=mix(.05+.05*shove,.14,archBody);
@@ -4638,13 +4753,13 @@ function classicNeighbor(m,mirage){
  }
  const strike=caught?capturePose(scareTime):null;
  const wrench=strike?dir*(.37-.54*strike.snap+.195*strike.recoil+.024*Math.sin(scareTime*49)*settings.motion):0;
- const crooked=dir*(-.085-.231*watch-.16*shove+.133*twitch-.17*pull)+.037*shift-.046*shoe;
+ const crooked=dir*(-.085-.231*watch-.16*shove+.133*twitch-.17*pull)+.037*shift-.046*shoe+lk*(look?.tilt||0)*dir;
  const tilt=(morph?.063:0)+(mirage?-m.side*(m.high?1.09:.66):mix(crooked,wrench,sc)+dir*PI*arch);
  const ct=Math.cos(tilt),st=Math.sin(tilt);
  const slip=strike?dir*(.012*strike.recoil-.009*clamp((scareTime-.65)*6)):0;
- const hx=mirage?m.side*(.001+.228*m.hide):(chestX+.052*dir*watch-.014*shoe+.018*shift)*(1-sc)+slip;
+ const hx=mirage?m.side*(.001+.228*m.hide):(chestX+.052*dir*watch-.014*shoe+.018*shift)*(1-sc)*(1-lk)+slip+(look?look.x*dir+.007*shift:0);
  const lowHead=mix(shoulder-.2,shoulder+.18,flat)+.033*watch-.013*breath;
- const hz=mirage?(m.high?1.144:.797):mix(mix(shoulder+.12+.023*watch-.03*shove,lowHead,arch),eyeUp-.009+(strike?.019*strike.recoil:0),sc);
+ const hz=mirage?(m.high?1.144:.797):mix(mix(shoulder+.12+.023*watch-.03*shove,lowHead,arch),eyeUp-.009+(strike?.019*strike.recoil:0)+lk*(.012*breath+(look?.z||0)),Math.max(sc,lk));
  const hy=mirage?.026:mix(.2+move*.044+.035*watch+.016*breath,.36+.019*shoe,archBody)-.037*sc;
  const raise=archBody*Math.min(.49,Math.atan2(eyeUp-hz,Math.max(.44,eyeFwd-hy)));
  const arc=Math.cos(raise),rise=Math.sin(raise);
@@ -4654,6 +4769,7 @@ function classicNeighbor(m,mirage){
  if(!mirage){
   // A long, thin neck with the tendons standing out.
   const ne=head(0,-.122,-.028),nm=plus(lerp3(neckBase,ne,.5),local(0,1,0),.012*(1-archBody));
+  if(lk){const a=P.a,k=look.fill;K.lamps=K.lamps.concat([{x:P.x+Math.cos(a)*.1-Math.sin(a)*.42,y:P.y+Math.sin(a)*.1+Math.cos(a)*.42,z:1.36,power:.34*k*lk,t:{color:[1,.83,.62]}},{x:P.x+Math.cos(a)*.16+Math.sin(a)*.5,y:P.y+Math.sin(a)*.16-Math.cos(a)*.5,z:.62,power:.15*k*lk,t:{color:[.5,.72,1]}}]);K.hair=[.05,.04,.034]}
   tube([neckBase,lerp3(neckBase,nm,.5),nm,lerp3(nm,ne,.5),ne],[.04,.031,.028,.029,.035],K,SKIN,skinTex,{ell:1.18,sides:far?6:9,v0:300});
   const dtv=t-(m.hairT??-1);
   if(m.hairP&&dtv>.001&&dtv<.3){const k=1-Math.exp(-dtv*5);m.hv=m.hv||[0,0,0];for(let i=0;i<3;i++)m.hv[i]=mix(m.hv[i],clamp((H0[i]-m.hairP[i])/dtv,-3,3),k)}
@@ -4661,7 +4777,7 @@ function classicNeighbor(m,mirage){
   m.hairP=H0;m.hairT=t;m.headX=H0[0];m.headY=H0[1];m.headZ=H0[2]
  }
  // Face mask, lit per vertex like the rest of him.
- const agape=Math.max(sc*(.62+.16*Math.sin(49*scareTime)),move*.09,morph?.23:0);
+ const agape=Math.max(sc*(.62+.16*Math.sin(49*scareTime)),move*.09,morph?lk?.1+.05*breath:.23:0);
  const n=D<1.5?52:D>5?22:32,rows=D<1.5?42:D>5?16:28;
  function maskPoint(i,j){
   const a=(i/n-.5)*PI*2,q=(j/rows-.5)*PI,v=Math.sin(q),w=Math.cos(q);
@@ -4703,7 +4819,7 @@ function classicNeighbor(m,mirage){
  // Wet hair: clumps hug the scalp, then hang under gravity and trail behind
  // the head. In the bridge the front locks stick to the face and hide it.
  const hv=(!mirage&&m.hv)||[0,0,0],HR=mulberry(817+activeFace*422);
- const lenK=activeFace===2?.72:activeFace===5?1.18:1,veil=mirage?0:clamp((archBody-.35)*1.9);
+ const lenK=activeFace===2?.72:activeFace===5?1.18:1,veil=mirage?0:Math.max(lk,clamp((archBody-.35)*1.9));
  const spheres=mirage||!neckBase?[]:[[lerp3(chest,neckBase,.4),.105],[chest,.1]];
  function pushOut(q){
   const d=sub(q,H0),u=dot3(d,HU),v=dot3(d,HV),w2=dot3(d,HW),e=Math.sqrt(sq(u/.124)+sq(v/.176)+sq(w2/.13));
@@ -4722,20 +4838,20 @@ function classicNeighbor(m,mirage){
   }
   return pts
  }
- function ribbon(pts,w0,w1){
-  const N=pts.length;let pl,pr,pc;
+ function ribbon(pts,w0,w1,tone=look?.5+1.1*HR()**2:1,fine=false){
+  const N=pts.length,su=40+HR()*330,sw=fine?3:26+30*HR(),tex=look&&!fine;if(tex)tone*=HAIR_GAIN;let pl,pr,pc;
   for(let i=0;i<N;i++){
    const p=pts[i],a=pts[i?i-1:0],b=pts[i<N-1?i+1:N-1];
    let tx=b[0]-a[0],ty=b[1]-a[1],tz=b[2]-a[2];const tl=1/(Math.hypot(tx,ty,tz)||1);tx*=tl;ty*=tl;tz*=tl;
    const vx=P.x-p[0],vy=P.y-p[1],vz=eye-p[2];
    let wx=ty*vz-tz*vy,wy=tz*vx-tx*vz,wz=tx*vy-ty*vx;
    const f=i/(N-1),wd=mix(w0,w1,f*f)/(Math.hypot(wx,wy,wz)||1);wx*=wd;wy*=wd;wz*=wd;
-   const L=[p[0]-wx,p[1]-wy,p[2]-wz],R=[p[0]+wx,p[1]+wy,p[2]+wz],c=hairLight(p,[tx,ty,tz],K,H0);
-   if(i)meshFace([pl,pr,R,L],[pc,pc,c,c],UV0,WHITE,-1);
+   const L=[p[0]-wx,p[1]-wy,p[2]-wz],R=[p[0]+wx,p[1]+wy,p[2]+wz],c=hairLight(p,[tx,ty,tz],K,H0).map(x=>x*tone);
+   if(i){const v=6+499*(i-1)/(N-1),z=6+499*i/(N-1);meshFace([pl,pr,R,L],[pc,pc,c,c],tex?[[su,v],[su+sw,v],[su+sw,z],[su,z]]:UV0,WHITE,tex?17:-1)}
    pl=L;pr=R;pc=c
   }
  }
- const clumps=(far?20:D>2.4?30:40)*(touchMode?.7:1)|0,per=far?3:4,free=far?7:12;
+ const clumps=(far?20:D>2.4?30:look?54:40)*(touchMode?.7:1)|0,per=far?3:4,free=far?7:12;
  const scalp=(a,h,amp)=>hp(Math.sin(a)*Math.sin(h)*.118*amp,Math.cos(a)*.172+.004,Math.sin(a)*Math.cos(h)*.13*amp-.014);
  for(let c=0;c<clumps;c++){
   // The parting leaves the face open; the veil strands below cover it.
@@ -4747,9 +4863,17 @@ function classicNeighbor(m,mirage){
    ribbon(pts,(far?.011:.0068)*(1+.4*HR()),.0012)
   }
  }
- const veilN=far?16:D>2.4?26:36;
+ const bounds=look&&slit?[slit[0]*W-W*.035,slit[1]*W+W*.035]:null;
+ const behindDoor=(a,b)=>{let l=0,r=0;for(const [u,v] of [[a,.6],[a,-.2],[b,-.2],[b,-1]]){const p=project(...hp(clamp(u,-.93,.93)*.106,v*.156,.1));if(!p)return false;if(p.x<bounds[0])l++;else if(p.x>bounds[1])r++}return l===4||r===4};
+ const veilN=look?look.n*(touchMode?.6:1)|0:far?16:D>2.4?26:36;
  for(let i=0;i<veilN;i++){
-  const u0=-.94+1.88*(i+.15+.7*HR())/veilN,cl=Math.round(u0*3.2)/3.2,side=u0<0?-1:1,steps=far?7:12,pts=[];
+  const u0=-.94+1.88*(i+.15+.7*HR())/veilN,cl=Math.round(u0*3.2)/3.2;let q=0,go=0;
+  if(look){
+   q=HR();go=look.part(u0,q);
+   // Strands behind the closed doors are not built at all.
+   if(bounds&&behindDoor(u0,mix(u0,cl,.32)+go)){HR();HR();HR();if(i%3===0)HR();continue}
+  }
+  const side=u0<0?-1:1,steps=look?(touchMode?11:18):far?7:12,pts=[];
   for(let k=0;k<=steps;k++){
    const vv=1-1.97*k/steps,rim=Math.sqrt(Math.max(0,1-vv*vv));
    const uV=(mix(u0,cl,.4*clamp((1-vv)/1.6))+.03*Math.sin(vv*7+i*1.7))*rim*.97,uP=side*rim*(.97+.02*Math.abs(u0));
@@ -4757,6 +4881,14 @@ function classicNeighbor(m,mirage){
    const lift=.014+veil*(.024*Math.exp(-sq(uu/.28)-sq((vv+.15)/.32))+.012*Math.exp(-sq((Math.abs(uu)-.48)/.22)-sq((vv+.13)/.2)))+(1-veil)*.01;
    const g=norm([uu/.106,vv/.156,dep/.112]);
    pts.push(hp(uu*.106+g[0]*lift,vv*.156+g[1]*lift,.112*dep+g[2]*lift))
+  }
+  if(look){
+   // Strands over the face: which of them part, and how far, depends on the look.
+   for(let k=0;k<pts.length;k++){
+    const f=smooth01((k/steps-(look.from||.16))/(look.from?.2:.4)),d=sub(pts[k],H0),u=dot3(d,HU),v=dot3(d,HV),uu=clamp(u/.106+go*f,-.93,.93),vv=v/.156;
+    const dep=Math.sqrt(Math.max(0,1-uu*uu-Math.min(1,vv*vv)));pts[k]=hp(uu*.106,v,.112*dep+.016+.02*q+.006*Math.sin(k*1.3+i))
+   }
+   hang(pts,look.h||6,.036+.016*q,100+i);ribbon(pts,look.w*(touchMode?1.5:1)*(.7+.7*q),.0016);if(i%3===0){for(const p of pts)for(let c=0;c<3;c++)p[c]+=HU[c]*(.004+.01*q)*(i%2?1:-1)+HW[c]*.006;ribbon(pts,.0007,.0004,.8+.7*q,true)}continue
   }
   hang(pts,far?3:5,.034*lenK,100+i);
   ribbon(pts,mix(.006,.0125,veil)*(1+.3*HR()),.0016)
@@ -5114,6 +5246,19 @@ function record(){
    const x=hit*9+rnd()*.035;return (a(x)*.75+b(x)+c(x)*.72+d(x)*.35+air(x)*.12)*Math.sin(PI*Math.pow(u,.7))*(.74+.26*Math.sin(u*23+i))
   }
  });
+ // Slow hoarse breathing right behind the door: air first, then a rattling way out.
+ make('breathIn',1.3,()=>{
+  const lo=low(560),hi=low(3100),a=mode(820,.0032),b=mode(1720,.0022),c=mode(2900,.0016),f=low(17),g=low(5);
+  return (t,D)=>{const u=t/D,n=rnd(),air=hi(n)-lo(n),flut=.5+Math.min(1,abs(f(n))*13)+.5*abs(g(n))*14;
+   return (air*.62+a(n)*.05*(1-u)+b(n)*.07+c(n)*.035*u)*flut*Math.pow(Math.sin(PI*Math.pow(u,.74)),1.25)*(.5+.5*u)}
+ });
+ make('breathOut',1.95,()=>{
+  const lo=low(260),hi=low(1900),a=mode(430,.0052),b=mode(960,.0034),v=mode(148,.016),v2=mode(415,.011),f=low(12),wet=mode(1450,.004);let ph=0,tick=0;
+  return (t,D)=>{const u=t/D,n=rnd(),air=hi(n)-lo(n);ph+=(31-9*u+26*f(n))/rate;let hit=0;if(ph>=1){ph-=1;hit=.5+.5*random()}
+   if(random()<9/rate)tick=.6+.4*random();else tick=0;
+   const env=Math.pow(Math.min(1,u/.13),1.4)*Math.pow(1-u,1.15)*(1+.16*Math.sin(t*29+2*Math.sin(t*7)));
+   return (air*.7+a(n)*.09+b(n)*.06+(v(hit)*1.5+v2(hit)*.95)*(.35+.65*u)+wet(tick)*.5)*env}
+ });
  make('heart',.52,()=>{
   const a=mode(53,.07),b=mode(82,.045),l=low(150);
   return t=>{const n=exp(-190*abs(t-.018))+.72*exp(-230*abs(t-.235)),x=n*(1+.12*rnd());return a(x)*1.5+b(x)*.8+l(x)*.7}
@@ -5253,7 +5398,7 @@ function soundTick(dt){
  }
  if(m.retiring)return;
  soundTime.throat-=dt;
- if(soundTime.throat<=0&&d<10){
+ if(soundTime.throat<=0&&d<10&&!(hide&&d<4.4)){
   let i=(soundTime.last+1+(Math.random()*2|0))%3;soundTime.last=i;
   let base=m.held?.24:.385;
   const v=play('throat'+i,base*(.24+.76*loud)*occ,p*.9,range(.75,.94),.21,0,clear?4900:550,m);
@@ -5713,19 +5858,17 @@ function hunt(dt){
   attackSound()
  }
 }
-// Wardrobes. Mark can hide inside; the Жилец comes, stands at the door and listens,
-// while the old door swings open by itself and has to be eased back by hand.
+// Wardrobes. Mark can hide inside; the Жилец comes, leans to the gap and listens to his heart.
 let hide=null,hideLoss=false,closetRuns=saved('closet',0);
-const DOOR_REST=.32,isCloset=o=>!!o&&o.item==='cabinet';
+const DOOR_REST=.46,isCloset=o=>!!o&&o.item==='cabinet';
 const closetPoint=(f,k)=>({x:f.x+.5+f.d[0]*k,y:f.y+.5+f.d[1]*k});
-const doorHalf=()=>.172-.006*curLevel;
 const listening=()=>!!hide&&hide.phase==='listen';
 function enterCloset(f){
  if(hide||trip||caught)return;
  const m=foe,k=closetPoint(f,.1);
  f.uses=(f.uses||0)+1;
  hide={f,phase:'in',t:0,placed:false,x:k.x,y:k.y,px:P.x,py:P.y,face:Math.atan2(-f.d[1],-f.d[0]),
-  gap:.95,hand:0,key:0,speed:0,gust:0,gustLeft:0,gustT:1.2,heard:0,strikes:0,cool:0,mercy:0,shake:0,beat:.6,black:0,swing:Math.random()*6,
+  gap:.95,heard:0,strikes:0,mercy:0,shake:0,beat:.6,black:0,swing:Math.random()*6,
   seen:!!m&&m.visible&&!m.backTurn&&lengthTo(m)<9};
  if(m)m.seek=null;
  apparition=null;for(const key in keys)keys[key]=false;if(touchMode)cancelTouch();
@@ -5739,11 +5882,7 @@ function leaveCloset(){
 // Straight back into the room, without the animation: the fuse has blown.
 function dropCloset(){
  if(!hide)return;
- P.x=hide.px;P.y=hide.py;P.a=hide.face;P.pitch=0;hide=null;if(foe)foe.seek=null
-}
-function closetPull(v){
- if(!listening())return false;
- hide.hand+=v;return true
+ P.x=hide.px;P.y=hide.py;P.a=hide.face;P.pitch=0;hide=null;if(foe){foe.seek=null;foe.peer=0}
 }
 function closetTick(dt){
  const h=hide,wrap=v=>Math.atan2(Math.sin(v),Math.cos(v));
@@ -5760,11 +5899,12 @@ function closetTick(dt){
   h.gap=mix(DOOR_REST,1,smooth01(h.t/.3));
   if(h.t>.3&&!h.placed){h.placed=true;P.x=h.px;P.y=h.py;P.a=h.face;P.pitch=-.03}
   h.black=h.placed?1-clamp((h.t-.32)/.28):clamp((h.t-.06)/.22);
-  if(h.t>.6){hide=null;if(foe)foe.seek=null}
+  if(h.t>.6){hide=null;if(foe){foe.seek=null;foe.peer=0}}
   return
  }
  // The heart gets faster the closer he is and the more he hears.
- if(foe&&(h.beat-=dt)<=0){
+ breathTick(h,dt);
+ if(foe&&h.phase!=='listen'&&(h.beat-=dt)<=0){
   h.beat=mix(1.08,.5,clamp(near*.55+h.heard*.6));play('heart',.2+.3*near+.16*h.heard,0,1,0,0,420)
  }
  if(h.phase==='listen'&&!foe){h.phase='sit';h.t=0}
@@ -5772,44 +5912,73 @@ function closetTick(dt){
   P.a+=((keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0))*dt*1.3;
   P.pitch+=((keys.ArrowUp?1:0)-(keys.ArrowDown?1:0))*dt;
   P.a=h.face+clamp(wrap(P.a-h.face),-.26,.26);P.pitch=clamp(P.pitch,-.32,.28);
-  h.gap+=(DOOR_REST+.018*Math.sin(h.swing*.9)-h.gap)*(1-Math.exp(-dt*3));h.heard=Math.max(0,h.heard-.3*dt);h.hand=0;
+  h.gap+=(DOOR_REST+.018*Math.sin(h.swing*.9)-h.gap)*(1-Math.exp(-dt*3));h.heard=Math.max(0,h.heard-.3*dt);
   return
  }
  const ease=1-Math.exp(-dt*4);
  P.a+=wrap(h.face+.02*Math.sin(h.swing*.7)-P.a)*ease;P.pitch+=(.045-P.pitch)*ease;
- doorTick(h,dt)
+ heartTick(h,dt)
 }
-function doorTick(h,dt){
- const n=curLevel,half=doorHalf();
- h.cool-=dt;h.mercy-=dt;
- // A steady pull outwards, a slow sway, and tugs from the other side.
- h.gustT-=dt;h.gustLeft-=dt;
- if(h.gustT<=0){
-  h.gustT=range(1.6,2.8)-.06*n;h.gustLeft=.45;h.gust=(Math.random()<.76?1:-1)*range(.3,.5)*(1+.035*n);
-  play('creak'+(Math.random()*2|0),.1,.2,range(.72,.9),.3,0,1900)
+// The heart game: a line of heartbeats runs to a mark, press in time with every beat.
+// A beat missed or pressed at the wrong moment is louder, and he hears it.
+const heartWindow=()=>.172-.0052*curLevel;
+function heartStart(h){h.clock=0;h.beats=[];h.nextBeat=1.75;h.free=2;h.flash=0;h.good=0;h.bad=0;h.pulse=0}
+function heartPress(){
+ const h=hide;if(!listening()||caught)return;
+ let b=null;for(const q of h.beats)if(!q.done&&(!b||Math.abs(q.t-h.clock)<Math.abs(b.t-h.clock)))b=q;
+ if(b&&Math.abs(b.t-h.clock)<=heartWindow()){b.done=1;h.heard=Math.max(0,h.heard-.09);h.good=1;return}
+ h.bad=1;if(h.free>0||h.mercy>0)return;
+ h.heard+=.15;h.shake=Math.max(h.shake,.22);play('heart',.72,0,.9,.18,0,900)
+}
+function heartTick(h,dt){
+ const n=curLevel,w=heartWindow();
+ h.clock+=dt;h.mercy-=dt;h.good=Math.max(0,h.good-dt*3.2);h.bad=Math.max(0,h.bad-dt*3.2);h.pulse=Math.max(0,h.pulse-dt*4.5);
+ while(h.nextBeat<h.clock+3){h.beats.push({t:h.nextBeat,done:0,rung:false});h.nextBeat+=60/((63+3.1*n)*(1+.16*clamp(h.heard)))*range(.975,1.025)}
+ while(h.beats.length&&h.beats[0].t<h.clock-3)h.beats.shift();
+ for(const b of h.beats){
+  if(!b.rung&&b.t<=h.clock){b.rung=true;h.pulse=1;play('heart',.3+.22*clamp(h.heard),0,1,.04,0,460)}
+  if(!b.done&&b.t+w<h.clock){
+   b.done=-1;if(h.free>0){h.free--;continue}
+   if(h.mercy>0)continue;
+   h.heard+=.3;h.shake=Math.max(h.shake,.2);play('heart',.8,0,.86,.2,0,1100)
+  }else if(b.done===1&&!b.paid&&b.t+w<h.clock){b.paid=true;if(h.free>0)h.free--}
  }
- let push=.085+.009*n+.055*Math.sin(h.swing*1.7)+(h.gustLeft>0?h.gust*Math.sin(PI*(1-h.gustLeft/.45)):0);
- const key=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
- h.key+=(key-h.key)*(1-Math.exp(-dt*7));
- if(touchMode&&look.id<0&&!key)push+=.13;
- const pull=h.hand+h.key*.46*dt;h.hand=0;
- h.speed+=(Math.abs(pull)/Math.max(.004,dt)-h.speed)*(1-Math.exp(-dt*15));
- const wanted=h.gap+push*dt+pull;h.gap=clamp(wanted);
- if(h.speed>1.45&&h.cool<=0){
-  h.cool=.55;if(h.mercy<=0)h.heard+=.17;h.shake=Math.max(h.shake,.3);play('creak'+(Math.random()*2|0),.42,.15,range(1.05,1.25),.3)
- }else if(wanted<-.004&&pull<0&&h.cool<=0){
-  h.cool=.7;if(h.mercy<=0)h.heard+=.2;h.shake=Math.max(h.shake,.35);play('knock',.27,.1,1.3,.3,0,2300)
- }
- const off=Math.abs(h.gap-DOOR_REST)-half;h.off=off;
- if(off>0){if(h.mercy<=0)h.heard+=dt*(.27+1.45*off)*(1+.03*n)}
- else h.heard-=.1*dt;
- h.heard=Math.max(0,h.heard);
+ h.gap+=((h.strikes?.56:DOOR_REST)+.02*Math.sin(h.swing*.9)-h.gap)*(1-Math.exp(-dt*(h.gap>.6?1.1:3)));
  if(h.heard<1)return;
  h.strikes++;
  if(h.strikes>1){seize(foe,true);return}
- h.heard=.38;h.gap=.92;h.shake=1;h.cool=.9;h.mercy=1.25;h.speed=0;if(foe?.seek)foe.seek.t-=1.7;
+ h.heard=.34;h.gap=.92;h.shake=1;h.mercy=1.7;h.bad=0;if(foe?.seek)foe.seek.t-=1.7;
  play('slam',.46*Math.max(.35,settings.scare*.01),.1,1.1,.2,0,3000);play('creak1',.45,.2,.86,.3,.05);play('throat2',.5,0,.84,.2,.12);
- tell('Он дёрнул дверцу! Плавно верни её на место.',2.4)
+ tell('Он дёрнул дверцу! Успокой сердце.',2.4)
+}
+// His breath: muffled steps away from the wardrobe, close and hoarse at the gap.
+function breathTick(h,dt){
+ const m=foe;if(!m||m.retiring||!h.placed&&h.phase==='in')return;
+ const d=lengthTo(m),c=clamp((4.4-d)/3.55)**1.35*(m.visible?1:.45);
+ h.air=(h.air??.2)-dt;if(h.air>0||c<.015)return;
+ h.inhale=!h.inhale;const p=clamp(sideOf(m),-.6,.6),r=range(.93,1.05);
+ play(h.inhale?'breathIn':'breathOut',(h.inhale?.07+.46*c:.09+.6*c),p,r,.1+.16*(1-c),0,mix(380,h.inhale?4600:3600,c*c));
+ h.air=(h.inhale?1.42:range(2.05,2.5))/r
+}
+function heartView(h){
+ const c=$('heartLine'),w=c.clientWidth,H=c.clientHeight,q=Math.min(2,devicePixelRatio||1);if(!w)return;
+ if(c.width!==Math.round(w*q)||c.height!==Math.round(H*q)){c.width=Math.round(w*q);c.height=Math.round(H*q)}
+ const g=c.getContext('2d'),X=w*.3,sec=w*.36,zone=heartWindow()*sec,base=H*.66,amp=H*(.35+.1*clamp(h.heard));
+ g.setTransform(q,0,0,q,0,0);g.clearRect(0,0,w,H);
+ g.fillStyle='rgba(12,8,6,.62)';g.beginPath();g.roundRect?g.roundRect(0,0,w,H,9):g.rect(0,0,w,H);g.fill();
+ const tint=h.good>h.bad?'155,214,184':h.bad>0?'240,112,86':'155,202,189',hot=Math.max(h.good,h.bad);
+ g.fillStyle='rgba('+tint+','+(.2+.34*hot)+')';g.fillRect(X-zone,3,zone*2,H-6);
+ g.fillStyle='rgba('+tint+',.85)';g.fillRect(X-zone,3,1,H-6);g.fillRect(X+zone-1,3,1,H-6);
+ const wave=(u,k)=>k*(.11*Math.exp(-sq((u+.12)/.026))-.16*Math.exp(-sq((u+.03)/.011))+Math.exp(-sq(u/.0145))-.3*Math.exp(-sq((u-.034)/.013))+.17*Math.exp(-sq((u-.17)/.04)));
+ const y=x=>{const t=h.clock+(x-X)/sec;let v=0;for(const b of h.beats)if(Math.abs(b.t-t)<.4)v+=wave(t-b.t,b.done<0?1.18:1);return base-v*amp};
+ const line=(a,b,style,lw)=>{g.beginPath();for(let x=a;x<=b;x+=1.5)x===a?g.moveTo(x,y(x)):g.lineTo(x,y(x));g.strokeStyle=style;g.lineWidth=lw;g.lineJoin='round';g.stroke()};
+ g.save();g.beginPath();g.rect(4,0,w-8,H);g.clip();
+ line(X,w-4,'rgba(245,226,196,.92)',2);
+ // what has already been answered: calm green or loud red
+ let from=4;for(const b of h.beats){const x=X+(b.t-h.clock)*sec,e=x+sec*.3;if(x>X+zone||e<4)continue;const s=Math.max(4,x-sec*.2),f=Math.min(X,e);if(s>from)line(from,s,'rgba(245,226,196,.35)',1.4);if(f>s)line(s,f,b.done>0?'rgba(150,216,184,.95)':b.done<0?'rgba(244,104,80,.98)':'rgba(245,226,196,.92)',b.done?2.4:2);from=Math.max(from,f)}
+ if(from<X)line(from,X,'rgba(245,226,196,.35)',1.4);
+ g.restore();
+ const s=(H*.13)*(1+.45*h.pulse),hy=H*.17;g.save();g.translate(X,hy);g.scale(s/10,s/10);g.beginPath();g.moveTo(0,8);g.bezierCurveTo(-14,-2,-8,-12,0,-5);g.bezierCurveTo(8,-12,14,-2,0,8);g.fillStyle=h.bad>0?'#f46850':'#e8705c';g.shadowColor='#f4685088';g.shadowBlur=12*h.pulse;g.fill();g.restore()
 }
 function seize(m,closet=false){
  hideLoss=closet;
@@ -5843,7 +6012,8 @@ function prowl(dt){
   s=m.seek={step:'come',t:0,all:0,knows:h.seen,spot:null,goal:-1};
   // A wardrobe used before is checked first.
   if(!s.knows&&f.uses<3){
-   const free=r.cells.filter(c=>!solid[c]&&Math.hypot(c%MW+.5-front.x,(c/MW|0)+.5-front.y)>1.5);
+   const way=new Int16Array(map.length);bfs(cell(front),way);
+   const free=r.cells.filter(c=>!solid[c]&&way[c]>=0&&Math.hypot(c%MW+.5-front.x,(c/MW|0)+.5-front.y)>1.5);
    if(free.length){const c=free[Math.random()*free.length|0];s.spot={x:c%MW+.5,y:(c/MW|0)+.5}}
   }
  }
@@ -5860,9 +6030,7 @@ function prowl(dt){
    if(s.spot){s.spot=null;s.step='look';s.t=range(.9,1.6)}
    else if(s.knows){if(h.phase!=='in')seize(m,true);return}
    else if(h.phase==='sit'){
-    s.step='listen';s.t=0;s.stay=Math.min(13,5.8+.3*curLevel+1.3*(f.uses-1));
-    h.phase='listen';h.t=0;h.gustT=1.7;h.mercy=.9;h.heard=0;h.hand=0;closetRuns++;save('closet',closetRuns);
-    play('drag',.2,.1,.85,.3)
+    s.step='aside';s.t=0;play('drag',.2,.1,.85,.3)
    }
   }
   if(s.all>26&&s.step==='come'&&!s.knows){calmDown(m)}
@@ -5870,14 +6038,23 @@ function prowl(dt){
  }
  m.move=mix(m.move,0,clamp(dt*10));
  if(s.step==='look'){s.t-=dt;if(s.t<=0)s.step='come';return}
- // Listening: he leans in to the gap and away again.
  s.t+=dt;
- const lean=.075*Math.sin(s.t*1.15-1)+.03*Math.sin(s.t*2.9),k=closetPoint(f,-.72+lean);
- m.x=mix(m.x,k.x,clamp(dt*4));m.y=mix(m.y,k.y,clamp(dt*4));
- if(s.t>=s.stay)calmDown(m)
+ // Out of sight of the gap the shadow turns into the face behind the hair.
+ const at=(lat,near)=>{const k=closetPoint(f,-.72+near);m.x=k.x+Math.sin(h.face)*lat;m.y=k.y-Math.cos(h.face)*lat};
+ if(s.step==='aside'){
+  at(.48*smooth01((s.t-.45)/.75),0);
+  if(s.t>1.35&&h.phase==='sit'){
+   s.step='listen';s.t=0;s.stay=Math.min(15,8+.35*curLevel+1.3*(f.uses-1));m.peer=peerLook<0?0:1;m.lean=1;m.backTurn=0;
+   h.phase='listen';h.t=0;h.mercy=0;h.heard=0;heartStart(h);closetRuns++;save('closet',closetRuns)
+  }
+  return
+ }
+ if(s.step==='part'){at(mix(s.lat,.48,smooth01(s.t/.8)),0);if(s.t>.85){m.peer=0;calmDown(m)}return}
+ s.lat=-.012-.11*clamp((h.gap-.46)*2.2);at(mix(.48,s.lat,smooth01(s.t/1.5)),.05*Math.sin(s.t*1.15-1)+.022*Math.sin(s.t*2.9)+.09*h.shake);
+ if(s.t>=s.stay){s.step='part';s.t=0;h.phase='sit';h.t=0}
 }
 function calmDown(m){
- repel();dread=.22;grace=6;m.seek=null;
+ m.peer=0;repel();dread=.22;grace=6;m.seek=null;
  if(hide&&hide.phase==='listen'){hide.phase='sit';hide.t=0}
  play('drag',.24,0,.8,.4);tell('Он уходит…',2.2)
 }
@@ -5938,11 +6115,9 @@ function closetView(){
  }
  const on=h.phase==='listen';$('hold').hidden=!on;
  if(!on)return;
- const half=doorHalf(),bad=h.off>0;
- $('holdZone').style.left=(DOOR_REST-half)*100+'%';$('holdZone').style.width=half*200+'%';
- $('holdMark').style.left=h.gap*100+'%';$('holdBar').classList.toggle('bad',bad);
+ heartView(h);
  $('holdEar').style.transform='scaleX('+clamp(h.heard)+')';$('holdEars').style.color=h.heard>.6?'var(--red)':h.heard>.3?'var(--amber)':'';
- label('holdTip',closetRuns>4?'':touchMode?'Плавно веди пальцем влево и вправо. Держи метку в светлой зоне':'Плавно веди мышь или жми ←\u00a0→. Держи метку в светлой зоне')
+ label('holdTip',closetRuns>4?'':touchMode?'Касайся экрана, когда удар попадает в светлую зону':'Жми пробел или кнопку мыши, когда удар попадает в светлую зону')
 }
 function outage(){
  if(hide)dropCloset();
@@ -6187,7 +6362,7 @@ function screenMenu(which){
  if(which==='pause')html=head(lv,'Пауза')+livesRow()+list(primary('Продолжить','resume'),button('Дневник Марка','log'),how,conf,button('Начать главу заново','retry'),esc);
  if(which==='lost'){
   if(gameOver)html=head(lv,'Квартира забрала тебя')+livesRow(0)+'<p class="copy">Утром соседи слышали, как в сорок седьмой кто-то стучал дважды и голосом Марка звал Лею.</p><p class="copy">Все четыре жизни потеряны. Игра начнётся с первой главы.</p>'+list(primary('Начать сначала · 01','restart'),esc);
-  else html=head(lv,'Он поймал тебя')+livesRow()+'<p class="copy"><b>'+(lives===1?'Осталась последняя жизнь.':'Осталось '+lives+' жизни из 4.')+'</b> '+(hideLoss?'Он услышал тебя в шкафу. Веди дверцу плавно и держи метку в светлой части полоски. А если он видел, как ты прячешься, шкаф не поможет.':trip?'Щиток не выдержал. Убавь свет клавишей Q, пока не истёк отсчёт. Дай сети остыть между нажатиями.':'Доберись до яркой лампы и смотри на него, пока он не начнёт пятиться. Ищи его и у пола, и над головой.')+'</p>'+list(primary('Ещё раз','retry'),button('Другая планировка','new'),esc)
+  else html=head(lv,'Он поймал тебя')+livesRow()+'<p class="copy"><b>'+(lives===1?'Осталась последняя жизнь.':'Осталось '+lives+' жизни из 4.')+'</b> '+(hideLoss?'Он услышал твоё сердце. Жми точно в такт ударам: промах стучит громче. А если он видел, как ты прячешься, шкаф не поможет.':trip?'Щиток не выдержал. Убавь свет клавишей Q, пока не истёк отсчёт. Дай сети остыть между нажатиями.':'Доберись до яркой лампы и смотри на него, пока он не начнёт пятиться. Ищи его и у пола, и над головой.')+'</p>'+list(primary('Ещё раз','retry'),button('Другая планировка','new'),esc)
  }
  if(which==='log'){
   const page=story[curLevel-1],previous=curLevel>1?'<p class="loglast">'+story[curLevel-2][2]+'</p>':'';
@@ -6202,7 +6377,7 @@ function screenMenu(which){
  if(which==='help')html=head('Квартира 47','Как выжить')+
   '<p class="copy">Освети все углы в комнатах с проводкой, чтобы открыть входную дверь. <b>План</b> покажет выключатели. Знак × появится там, где света нет. Цифра со знаком + покажет лишнюю нагрузку.</p>'+
   (touchMode?TOUCH_HELP:'<div class="lines"><span><kbd>WASD</kbd> <kbd>Shift</kbd></span><span>Идти и бежать</span><span>Мышь или <kbd>← ↑ ↓ →</kbd></span><span>Осмотреться</span><span><kbd>C</kbd></span><span>Выровнять взгляд</span><span><kbd>E</kbd> <kbd>Q</kbd></span><span>Ярче и тусклее</span><span><kbd>E</kbd></span><span>Открыть дверь</span><span><kbd>M</kbd> <kbd>J</kbd> <kbd>Esc</kbd></span><span>План, дневник и пауза</span></div>')+
-  '<p class="copy">В темноте взгляд задержит Жильца на пару секунд. Дойди до яркой лампы и <b>удерживай его в поле зрения</b>, пока он не попятится. Два быстрых щелчка резко поднимают нагрузку. При перегрузке сразу жми Q. Если выбило щиток, удерживай E. Запасной предохранитель один.</p><p class="copy"><b>В шкафу</b> можно спрятаться, пока он тебя не видит. Он подойдёт послушать, а дверца начнёт открываться сама. Плавно придерживай её '+(touchMode?'пальцем':'мышью или стрелками')+'. Дёрнешь — скрипнет.</p><p class="copy">На всю игру у тебя <b>4 жизни</b>. После четвёртой поимки придётся начать с первой главы.</p>'+navBack;
+  '<p class="copy">В темноте взгляд задержит Жильца на пару секунд. Дойди до яркой лампы и <b>удерживай его в поле зрения</b>, пока он не попятится. Два быстрых щелчка резко поднимают нагрузку. При перегрузке сразу жми Q. Если выбило щиток, удерживай E. Запасной предохранитель один.</p><p class="copy"><b>В шкафу</b> можно спрятаться, пока он тебя не видит. Он подойдёт и будет слушать. Успокой сердце: '+(touchMode?'касайся экрана':'жми пробел или кнопку мыши')+' в такт ударам. Промах стучит громче, и он услышит.</p><p class="copy">На всю игру у тебя <b>4 жизни</b>. После четвёртой поимки придётся начать с первой главы.</p>'+navBack;
  if(which==='options'){
   const slider=(name,k,min=0,max=100)=>'<label for="'+k+'">'+name+(k==='fov'?' <span class="warm" id="degrees">'+settings.fov+'°</span>':'')+'</label><input type="range" id="'+k+'" min="'+min+'" max="'+max+'" value="'+settings[k]+'">';
   html=head('Квартира 47','Настройки')+'<div class="lines">'+slider('Общая громкость','volume')+slider('Свои шаги','steps')+slider('Шаги Жильца','pursuit')+slider('Скример','scare')+slider('Яркость','light')+slider('Угол обзора','fov',64,94)+slider('Чувствительность','sens')+
@@ -6440,12 +6615,12 @@ document.addEventListener('pointerlockchange',()=>{
  const previous=locked;locked=document.pointerLockElement===cv;
  if(!locked&&previous&&state==='play')pause()
 });
-cv.addEventListener('mousedown',e=>{if(state==='play'&&!caught){drag=true;if(!locked)lockMouse()}});
+cv.addEventListener('mousedown',e=>{if(state==='play'&&!caught){heartPress();drag=true;if(!locked)lockMouse()}});
 addEventListener('mouseup',()=>drag=false);
 addEventListener('mousemove',e=>{
  if(state!=='play'||caught||mapOpen||!(locked||drag))return;
  const scale=.00067+settings.sens*.000032;
- if(closetPull(clamp(e.movementX||0,-220,220)*scale*.84))return;
+ if(listening())return;
  P.a+=clamp(e.movementX||0,-220,220)*scale;
  P.pitch=clamp(P.pitch-clamp(e.movementY||0,-220,220)*scale,-pitchLimit,pitchLimit)
 });
@@ -6470,7 +6645,10 @@ addEventListener('keydown',e=>{
   return
  }
  if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Space','Tab'].includes(k))e.preventDefault();
- if(e.repeat||caught)return;keys[k]=true;
+ if(e.repeat||caught)return;
+ if(listening()&&(k==='Space'||k==='KeyE'||k==='Enter')){heartPress();return}
+ if(hide&&k==='KeyE'&&foe?.seek?.step==='part')return;
+ keys[k]=true;
  if(k==='Escape'||k==='KeyP'){if(mapOpen&&k==='Escape'&&!locked)mapOpen=false;else pause()}
  if(k==='KeyJ'){pause();screenMenu('log');return}
  if(k==='KeyC'&&!mapOpen)P.pitch=0;
@@ -6523,6 +6701,7 @@ touchPad.addEventListener('pointerdown',e=>{
  e.preventDefault();unlockSound();
  if(state!=='play'||caught)return;
  if(mapOpen){togglePlan();return}
+ if(listening()){heartPress();return}
  try{touchPad.setPointerCapture(e.pointerId)}catch(_){}
  const x=stageX(e),y=stageY(e);
  if(!hide&&x<stageW()*.44){
@@ -6544,7 +6723,7 @@ touchPad.addEventListener('pointermove',e=>{
  }else if(e.pointerId===look.id){
   const dx=x-look.x,dy=y-look.y;look.x=x;look.y=y;
   if(state!=='play'||caught||mapOpen)return;
-  if(closetPull(dx/(stageW()*.42)))return;
+  if(listening())return;
   const scale=(.00067+settings.sens*.000032)*2.3;
   P.a+=clamp(dx,-120,120)*scale;
   P.pitch=clamp(P.pitch-clamp(dy,-120,120)*scale,-pitchLimit,pitchLimit)
@@ -6703,7 +6882,7 @@ function hud(){
  else if(foe&&foe.held)goal='Отступай к свету';
  else if(foe&&foe.age>1.35)goal=touchMode?'Отступай, глядя на него':'Смотри на него и отступай';
  else if(unlocked&&curLevel===10&&!endingTogether)goal='Найди Лею за дверью';
- if(hide)goal=listening()?'Придержи дверцу':foe?(foe.seek?.knows?'Он видел тебя. Выходи!':'Сиди тихо'):departing?'Он уходит':'Затаись';
+ if(hide)goal=listening()?'Успокой сердце':foe?(foe.seek?.knows?'Он видел тебя. Выходи!':'Сиди тихо'):departing?'Он уходит':'Затаись';
  label('objective',goal);label('progress',unlocked?'Выход отмечен на плане　·　M':winT?'Стабилизация　'+(LV.hold-winT).toFixed(1)+' с':'Освещено комнат　'+(required-darkCount)+' / '+required);
  $('net').style.color=powerDraw>capEff?'var(--red)':'var(--amber)';
  $('fear').style.color=dread>.72?'var(--red)':'var(--ivory)';
