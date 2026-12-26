@@ -317,6 +317,35 @@ button.install:hover{border-color:var(--amber)}
 @media(max-width:620px){
  #study footer{flex-direction:column-reverse;gap:0}#study nav,#studyTools{gap:calc(var(--vw)*5)}
 }
+/* Inside the wardrobe */
+#closet{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#closet[hidden],#hold[hidden]{display:none}
+#closetIn{position:absolute;inset:0;perspective:calc(var(--vw)*95);--lit:.3}
+.leaf{position:absolute;top:-45%;height:190%;width:150%;background-color:#2b1a10;background-size:calc(var(--vw)*52) auto;filter:brightness(.62)}
+#leafL{right:50%;transform-origin:100% 50%;background-position:100% 50%}
+#leafR{left:50%;transform-origin:0 50%;background-position:0 50%}
+.leaf:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#000c,#000000d8 30%,#000000c4 70%,#0009)}
+#leafL:before{background:linear-gradient(270deg,#0002,#0000008c 9%,#000000d2 24%,#000000f2 50%)}
+#leafR:before{background:linear-gradient(90deg,#0002,#0000008c 9%,#000000d2 24%,#000000f2 50%)}
+/* the lit edge of each door, as thick as the board */
+.leaf:after{content:"";position:absolute;top:0;bottom:0;width:calc(var(--vw)*1.25);opacity:var(--lit);background:linear-gradient(90deg,#d9a86c,#7a4c2b 60%,#2d1a0e)}
+#leafL:after{right:0;transform:scaleX(-1)}#leafR:after{left:0}
+#closetBlack{position:absolute;inset:0;background:#020101;opacity:0}
+#hold{position:absolute;left:50%;bottom:6.3%;transform:translateX(-50%);width:min(calc(var(--vw)*46),460px);text-align:center;text-shadow:0 1px 4px #000,0 0 12px #000}
+#holdName{font:400 clamp(20px,calc(var(--vw)*1.8),33px)/1.2 var(--serif)}
+#holdBar{position:relative;height:12px;margin:14px 0 7px;border-radius:7px;background:#120d0ad9;border:1px solid #e9dbc455}
+#holdZone{position:absolute;top:0;bottom:0;border-radius:6px;background:#9bcabd66;box-shadow:inset 0 0 0 1px #9bcabdcc}
+#holdMark{position:absolute;top:-6px;bottom:-6px;width:6px;margin-left:-3px;border-radius:4px;background:#fff3d9;box-shadow:0 0 9px #ffdca0,0 0 2px #000}
+#holdBar.bad #holdZone{background:#9bcabd26}#holdBar.bad #holdMark{background:var(--red);box-shadow:0 0 12px var(--red)}
+#holdEnds{display:flex;justify-content:space-between;color:#cfc4b2;font-size:clamp(11px,calc(var(--vw)*.82),14px)}
+#holdEars{display:grid;grid-template-columns:auto 1fr;gap:11px;align-items:center;margin-top:11px;font-size:clamp(12px,calc(var(--vw)*.92),16px);color:#ded6c5}
+#holdEars i{display:block;height:4px;border-radius:3px;background:#ede4d133;overflow:hidden}
+#holdEar{display:block;height:100%;background:currentColor;transform-origin:left;transform:scaleX(0)}
+#holdTip{margin-top:9px;font-size:clamp(12px,calc(var(--vw)*.92),16px);line-height:1.35;color:#e8dcc6}#holdTip:empty{display:none}
+#ui.inCloset #hotkeys,#ui.inCloset #aim,body.touch #ui.inCloset #stick{visibility:hidden}
+body.touch #hold{bottom:calc(var(--sb) + 8px);width:min(calc(var(--vw)*50),420px)}
+body.touch #holdName{display:none}
+@media(max-height:570px){#holdBar{margin:8px 0 5px}#holdEars{margin-top:7px}#holdTip{margin-top:6px}}
 </style>
 </head>
 <body>
@@ -330,6 +359,7 @@ button.install:hover{border-color:var(--amber)}
    <div id="studyTools"><button id="studySlow" aria-pressed="false">Замедлить</button><button id="studySwap"></button></div></footer>
  </section>
  <canvas id="view" aria-label="Квартира"></canvas><div id="fog"></div><div id="veil"></div>
+ <div id="closet" hidden><div id="closetIn"><div class="leaf" id="leafL"></div><div class="leaf" id="leafR"></div></div><div id="closetBlack"></div></div>
  <div id="ui" hidden>
   <div id="goal"><div class="eyebrow" id="level"></div><div id="objective"></div><div id="progress"></div><div id="hudLives" class="lives" aria-label="Жизни"></div></div>
   <div id="location"><strong id="place"></strong><div id="condition" class="tag"></div></div>
@@ -340,8 +370,9 @@ button.install:hover{border-color:var(--amber)}
    <div class="rule" id="runbar"><div id="run"></div></div>
   </div>
   <div id="prompt"></div>
+  <div id="hold" hidden><div id="holdName">Придержи дверцу</div><div id="holdBar"><i id="holdZone"></i><b id="holdMark"></b></div><div id="holdEnds"><span>стукнет</span><span>откроется</span></div><div id="holdEars"><span>Он слышит</span><i><em id="holdEar"></em></i></div><div id="holdTip"></div></div>
   <div id="hotkeys"><kbd>J</kbd> Дневник<br><kbd>M</kbd> План квартиры<br><kbd>Esc</kbd> Пауза</div>
-  <div id="plan" hidden><div class="eyebrow">План квартиры</div><canvas id="mm"></canvas><div id="legend"><span class="cool">Светло</span>　 ·　 <span class="warm">Темно</span>　 ·　 ◇ Выключатель　 ·　 × Нет проводки　 ·　 <span class="warn">Дверь</span><br><span id="mapTip"></span></div></div>
+  <div id="plan" hidden><div class="eyebrow">План квартиры</div><canvas id="mm"></canvas><div id="legend"><span class="cool">Светло</span>　 ·　 <span class="warm">Темно</span>　 ·　 ◇ Выключатель　 ·　 ▯ Шкаф　 ·　 × Нет проводки　 ·　 <span class="warn">Дверь</span><br><span id="mapTip"></span></div></div>
   <div id="touch">
    <div id="pad"></div>
    <div id="safeTop"><div id="instruments">
@@ -645,7 +676,7 @@ function genLevel(seed,n){
  lamps[0].lvl=lamps[0].cur=1;
  elapsed=dread=ovTimer=winT=trip=disturbance=scareTime=step=bob=breathless=footT=near=panic=toastT=surgeT=grace=0;
  burnT=LV.burn;surgeNext=LV.surge;stamina=1;foe=departing=null;caught=unlocked=seenOnce=mapOpen=firstSwitch=false;seenCount=1;noiseTimer=5;r.seen=true;
- apparition=null;firstHunt=false;entryShown=false;answering=0;endingTogether=false;
+ hide=null;hideLoss=false;apparition=null;firstHunt=false;entryShown=false;answering=0;endingTogether=false;
  whisper(story[n-1][0],readTime(story[n-1][0]),.46);resetStalker();selectFace();
  lighting(1);goalNotice=0;
 }
@@ -1718,6 +1749,7 @@ void main(){
    bind(5,gl.TEXTURE_2D,R.refl.t);gl.generateMipmap(gl.TEXTURE_2D)
   }
   wipe(R.ms||R.scene,W,H,bg);
+  const strip=closetSlit();if(strip){gl.enable(gl.SCISSOR_TEST);gl.scissor(strip[0],0,strip[1],H)}
   drawWorld(progs.world,cam,list,false);drawActor(progs.actor,cam,false,key,.9);
   spr.n=0;
   for(const l of lamps){
@@ -1735,7 +1767,7 @@ void main(){
   }
   gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,spr.vbo);gl.bufferSubData(gl.ARRAY_BUFFER,0,spr.data,0,spr.n*10);
   gl.useProgram(progs.sprite.p);gl.uniformMatrix4fv(progs.sprite.u.uVP,false,cam.vp);gl.bindVertexArray(spr.vao);
-  gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.drawArrays(gl.TRIANGLES,0,spr.n);
+  gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.drawArrays(gl.TRIANGLES,0,spr.n);if(strip)gl.disable(gl.SCISSOR_TEST);
   G.near=G.real;finish(cam,G.near?.74:.9,.3)
  };
  G.capture=lit=>{
@@ -3084,7 +3116,7 @@ function tenantTick(m,dt){
   r[rate]=(r[rate]+acc*dt)/(1+2*damp*omega*dt);
   r[key]+=r[rate]*dt
  };
- const dx=m.x-r.x,dy=m.y-r.y,speed=Math.hypot(dx,dy)/Math.max(.001,dt);
+ const dx=m.x-r.x,dy=m.y-r.y,speed=m.seek?.step==='listen'?0:Math.hypot(dx,dy)/Math.max(.001,dt);
  const track=speed>.09?Math.atan2(dy,dx)+(m.retiring?PI:0):gaze;
  r.x=m.x;r.y=m.y;r.clock+=dt;
  r.gaze+=wrap(gaze-r.gaze);
@@ -3102,7 +3134,7 @@ function tenantTick(m,dt){
  // On its feet and moving it is only a shadow; stopped, it takes shape again.
  const shadowWalk=!m.bridge&&r.pace>.25;
  r.ghost=follow(r.ghost||0,shadowWalk?1:0,shadowWalk?2.6:m.bridge?9:1.8);
- r.retract=follow(r.retract,m.retiring?1:0,6.8);
+ r.retract=follow(r.retract,m.retiring?1:0,6.8);m.bow=follow(m.bow||0,m.seek?.step==='listen'?1:0,2.1);
  const u=m.walk||0,v=r.drive,roll=Math.sin(u+1.03)*r.pace;
  spring('sway','turnV',.037*roll+.049*clamp(yawDelta,-1,1),19,.76);
  spring('drift','dragV',-.064*roll-.064*clamp(yawDelta,-1,1),12,.59);
@@ -3347,11 +3379,12 @@ function tenantMesh(m,mirage){
  const blend=(a,b,u)=>[mix(a[0],b[0],u),mix(a[1],b[1],u),mix(a[2],b[2],u)];
  const prog=mirage?clamp(1-m.hide):1-(m.fade||0);
  // Hollow stage: too tall for the doors. He stoops under each lintel.
- const tall=m.stage===1&&!sc?1-fold:0,grow=1+.1*tall,o0=at(0,0,0);
+ const tall=m.stage===1&&!sc?1-fold:0,grow=1+.1*tall*(1-.7*(m.bow||0)),o0=at(0,0,0);
  let duck=0;
  if(!sc&&fold<1&&!m.study)for(const room of rooms)for(const o of room.doors)duck=Math.max(duck,smooth01((.82-Math.hypot(o.x-m.x,o.y-m.y))/.5));
  duck*=Math.max(tall,clamp(1-fold));
- const upright=sc?0:clamp(1-fold),ghost=sc?0:Math.max(r.ghost||0,upright),longLimb=.2*upright;
+ const bow=sc?0:(m.bow||0)*(1-fold);
+ const upright=sc?0:clamp(1-fold),ghost=sc?0:Math.max(r.ghost||0,upright)*(1-.5*bow),longLimb=.2*upright*(1-bow);
  const HAIR=17,SKIN=18,CLOTH=19,THREAD=20;
  const localLights=lamps.filter(l=>l.power>.025&&lengthToLamp(l)<5&&los(m.x,m.y,l.x,l.y))
   .sort((a,b)=>b.power/(1+lengthToLamp(b))-a.power/(1+lengthToLamp(a))).slice(0,2);
@@ -3417,10 +3450,10 @@ function tenantMesh(m,mirage){
  const hipTurn=-.117*dir-.181*lean+.027*wait;
  const px=-.028*lean-.018*dir+.009*shift;
  const py=mix(-.07,-.401,fold)-.026*motion;
- const pz=mix(.76-.05*go,.419,fold)-.081*bend+.008*breath-depthStep;
+ const pz=mix(.76-.05*go,.419,fold)-.081*bend+.008*breath-depthStep-.13*bow;
  const cx=.037*dir+.61*r.sway+.013*shift-.017*lean;
- const cy=mix(-.035+.09*go,.147,fold)+.052*motion+.044*press-.035*r.retract+.085*duck;
- const cz=mix(1.02-.07*go,.357+.019*swing,fold)-.106*bend-depthStep+.008*breath-.135*duck;
+ const cy=mix(-.035+.09*go,.147,fold)+.052*motion+.044*press-.035*r.retract+.085*duck+.17*bow;
+ const cz=mix(1.02-.07*go,.357+.019*swing,fold)-.106*bend-depthStep+.008*breath-.135*duck-.29*bow;
  const waist=at(px,pz,py),rib=at(cx,cz,cy);
  const pull=.049*press+.012*breath+.008*load;
  const center=at(cx+.022*dir-.044*Math.sin(ribTurn)+.012*wait,
@@ -3432,7 +3465,7 @@ function tenantMesh(m,mirage){
  const gaze=Math.atan2(Math.sin(r.look-r.yaw),Math.cos(r.look-r.yaw));
  const owl=r.owl||0;
  const headYaw=mix(.33*ribTurn+.55*clamp(gaze,-.66,.66)+.062*dir*(1-watch),clamp(-gaze,-2.5,2.5),owl);
- const tilt=-.69*trunkRoll-.122*dir*press+.025*wait+.3*owl*dir;
+ const tilt=-.69*trunkRoll-.122*dir*press+.025*wait+.3*owl*dir+.34*bow*dir;
  const pitch=.243+.058*go-.159*press+.079*fold+.045*Math.sin(phase*1.31)+.034*load+.32*duck-.1*owl;
  const front=vec(Math.sin(headYaw),0,Math.cos(headYaw));
  const right=vec(Math.cos(headYaw),0,-Math.sin(headYaw));
@@ -4800,6 +4833,7 @@ function contactShadow(x,y,r,power){
  }
 }
 function render(){
+ closetView();
  if(caught&&foe){renderCapture();return}
  const t=elapsed,b=bob*settings.motion,s=step,sh=.003*near*settings.motion;
  const a=P.a+Math.sin(s)*b*.006+Math.sin(t*28)*sh;
@@ -5071,6 +5105,19 @@ function record(){
    return .87*pad(x)+.48*floor(x)+.54*skin(x)+.23*wood(x)+.44*click(fingers)+.33*knuckle(fingers)
   }
  });
+ // A dry hinge: the pin sticks and slips, and each slip rings the door.
+ for(let i=0;i<2;i++)make('creak'+i,[.74,.98][i],()=>{
+  const a=mode(412+i*67,.034),b=mode(948-i*121,.024),c=mode(1870+i*230,.013),d=mode(3120,.008),air=low(1500);let ph=0,amp=1;
+  return (t,D)=>{
+   const u=t/D,f=[58+70*Math.sin(u*2.7)+34*u,92-46*u+26*Math.sin(u*7.4)][i]*(1+.13*rnd());ph+=Math.max(17,f)/rate;let hit=0;
+   if(ph>=1){ph-=1;amp=.55+.45*random();hit=amp}
+   const x=hit*9+rnd()*.035;return (a(x)*.75+b(x)+c(x)*.72+d(x)*.35+air(x)*.12)*Math.sin(PI*Math.pow(u,.7))*(.74+.26*Math.sin(u*23+i))
+  }
+ });
+ make('heart',.52,()=>{
+  const a=mode(53,.07),b=mode(82,.045),l=low(150);
+  return t=>{const n=exp(-190*abs(t-.018))+.72*exp(-230*abs(t-.235)),x=n*(1+.12*rnd());return a(x)*1.5+b(x)*.8+l(x)*.7}
+ });
  return bank
 }
 let ac=null,master=null,submix=null,roomFx=null,samples={},raw=null,legacy=false,legacyURLs={},mixLevel=1;
@@ -5272,14 +5319,15 @@ function movePlayer(dx,dy){
  if(fits(P.x+dx,P.y))P.x+=dx;
  if(fits(P.x,P.y+dy))P.y+=dy
 }
-function focusedItem(){
+function focusedItem(){if(hide)return null;const o=aimed();return isCloset(o)?null:o}
+function aimed(){
  let item=null,best=1e5;
  function consider(o,x,y,reach){
   const fixtureZ=o===exitDoor?.83:o.type==='chand'?.85:o.z;
   const u=x-P.x,v=y-P.y,d=Math.hypot(u,v),dot=(u*Math.cos(P.a)+v*Math.sin(P.a))/(d||.00001);
   if(Math.abs(P.pitch)>.72&&Math.abs(P.pitch-Math.atan2(fixtureZ-.884,Math.max(d,.29)))>.83)return;
   if(d>reach||dot<.7&&d>.61||!los(P.x,P.y,x,y))return;
-  let score=d+Math.max(0,1-dot)*3.55;
+  let score=d+Math.max(0,1-dot)*3.55+(isCloset(o)?.3:0);
   if(score<best){item=o;best=score}
  }
  let ri=roomOf[cell(P)];
@@ -5288,11 +5336,14 @@ function focusedItem(){
   consider(l,l.ix,l.iy,l.room===0?2.34:1.54);
   if(l.type==='chand'&&curLevel===1)consider(l,l.x,l.y,1.35)
  }
+ if(ri>=0&&!trip)for(const f of rooms[ri].furniture)if(isCloset(f))consider(f,f.x+.5+f.d[0]*.16,f.y+.5+f.d[1]*.16,1.4);
  consider(exitDoor,exitDoor.x,exitDoor.y,1.55);
  return item
 }
 function adjust(dir){
  if(state!=='play'||caught||trip||mapOpen)return;
+ if(hide){if(dir>0)leaveCloset();return}
+ const spot=aimed();if(isCloset(spot)){if(dir>0)enterCloset(spot);return}
  const l=focusedItem();if(!l)return;
  if(l===exitDoor){
   if(unlocked){
@@ -5326,7 +5377,7 @@ function resetStalker(){
  stalkWait=range(7.6,13.5)+(curLevel===1?6:0);listen=range(3,8);peekDelay=range(2,11);peekBudget=Math.random()<.51?1:0
 }
 function stalk(dt,ri){
- if(unlocked||trip||foe||departing){apparition=null;return}
+ if(unlocked||trip||foe||departing||hide){apparition=null;return}
  const exposure=lightAt(P.x,P.y);
  if(apparition){
   const m=apparition;m.age+=dt;
@@ -5662,7 +5713,239 @@ function hunt(dt){
   attackSound()
  }
 }
+// Wardrobes. Mark can hide inside; the Жилец comes, stands at the door and listens,
+// while the old door swings open by itself and has to be eased back by hand.
+let hide=null,hideLoss=false,closetRuns=saved('closet',0);
+const DOOR_REST=.32,isCloset=o=>!!o&&o.item==='cabinet';
+const closetPoint=(f,k)=>({x:f.x+.5+f.d[0]*k,y:f.y+.5+f.d[1]*k});
+const doorHalf=()=>.172-.006*curLevel;
+const listening=()=>!!hide&&hide.phase==='listen';
+function enterCloset(f){
+ if(hide||trip||caught)return;
+ const m=foe,k=closetPoint(f,.1);
+ f.uses=(f.uses||0)+1;
+ hide={f,phase:'in',t:0,placed:false,x:k.x,y:k.y,px:P.x,py:P.y,face:Math.atan2(-f.d[1],-f.d[0]),
+  gap:.95,hand:0,key:0,speed:0,gust:0,gustLeft:0,gustT:1.2,heard:0,strikes:0,cool:0,mercy:0,shake:0,beat:.6,black:0,swing:Math.random()*6,
+  seen:!!m&&m.visible&&!m.backTurn&&lengthTo(m)<9};
+ if(m)m.seek=null;
+ apparition=null;for(const key in keys)keys[key]=false;if(touchMode)cancelTouch();
+ play('creak0',.3,0,1.06,.2);play('lock',.2,.1,1.25,.12,.62,1800);
+ if(hide.seen)tell('Он видел тебя. Шкаф не спасёт!',2.6)
+}
+function leaveCloset(){
+ if(!hide||hide.phase!=='sit')return;
+ hide.phase='out';hide.t=0;hide.placed=false;play('creak1',.28,0,1.1,.2)
+}
+// Straight back into the room, without the animation: the fuse has blown.
+function dropCloset(){
+ if(!hide)return;
+ P.x=hide.px;P.y=hide.py;P.a=hide.face;P.pitch=0;hide=null;if(foe)foe.seek=null
+}
+function closetPull(v){
+ if(!listening())return false;
+ hide.hand+=v;return true
+}
+function closetTick(dt){
+ const h=hide,wrap=v=>Math.atan2(Math.sin(v),Math.cos(v));
+ h.t+=dt;h.shake=Math.max(0,h.shake-dt*2);h.swing+=dt;
+ bob=mix(bob,0,dt*9);stamina=clamp(stamina+dt*.1);breathless-=dt;
+ if(h.phase==='in'){
+  if(h.t>.3&&!h.placed){h.placed=true;P.x=h.x;P.y=h.y;P.a=h.face;P.pitch=-.02}
+  h.black=h.placed?1-clamp((h.t-.34)/.4):clamp(h.t/.26);
+  h.gap=mix(.95,DOOR_REST,smooth01((h.t-.32)/.5));
+  if(h.t>.86){h.phase='sit';h.t=0;h.black=0}
+  return
+ }
+ if(h.phase==='out'){
+  h.gap=mix(DOOR_REST,1,smooth01(h.t/.3));
+  if(h.t>.3&&!h.placed){h.placed=true;P.x=h.px;P.y=h.py;P.a=h.face;P.pitch=-.03}
+  h.black=h.placed?1-clamp((h.t-.32)/.28):clamp((h.t-.06)/.22);
+  if(h.t>.6){hide=null;if(foe)foe.seek=null}
+  return
+ }
+ // The heart gets faster the closer he is and the more he hears.
+ if(foe&&(h.beat-=dt)<=0){
+  h.beat=mix(1.08,.5,clamp(near*.55+h.heard*.6));play('heart',.2+.3*near+.16*h.heard,0,1,0,0,420)
+ }
+ if(h.phase==='listen'&&!foe){h.phase='sit';h.t=0}
+ if(h.phase==='sit'){
+  P.a+=((keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0))*dt*1.3;
+  P.pitch+=((keys.ArrowUp?1:0)-(keys.ArrowDown?1:0))*dt;
+  P.a=h.face+clamp(wrap(P.a-h.face),-.26,.26);P.pitch=clamp(P.pitch,-.32,.28);
+  h.gap+=(DOOR_REST+.018*Math.sin(h.swing*.9)-h.gap)*(1-Math.exp(-dt*3));h.heard=Math.max(0,h.heard-.3*dt);h.hand=0;
+  return
+ }
+ const ease=1-Math.exp(-dt*4);
+ P.a+=wrap(h.face+.02*Math.sin(h.swing*.7)-P.a)*ease;P.pitch+=(.045-P.pitch)*ease;
+ doorTick(h,dt)
+}
+function doorTick(h,dt){
+ const n=curLevel,half=doorHalf();
+ h.cool-=dt;h.mercy-=dt;
+ // A steady pull outwards, a slow sway, and tugs from the other side.
+ h.gustT-=dt;h.gustLeft-=dt;
+ if(h.gustT<=0){
+  h.gustT=range(1.6,2.8)-.06*n;h.gustLeft=.45;h.gust=(Math.random()<.76?1:-1)*range(.3,.5)*(1+.035*n);
+  play('creak'+(Math.random()*2|0),.1,.2,range(.72,.9),.3,0,1900)
+ }
+ let push=.085+.009*n+.055*Math.sin(h.swing*1.7)+(h.gustLeft>0?h.gust*Math.sin(PI*(1-h.gustLeft/.45)):0);
+ const key=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
+ h.key+=(key-h.key)*(1-Math.exp(-dt*7));
+ if(touchMode&&look.id<0&&!key)push+=.13;
+ const pull=h.hand+h.key*.46*dt;h.hand=0;
+ h.speed+=(Math.abs(pull)/Math.max(.004,dt)-h.speed)*(1-Math.exp(-dt*15));
+ const wanted=h.gap+push*dt+pull;h.gap=clamp(wanted);
+ if(h.speed>1.45&&h.cool<=0){
+  h.cool=.55;if(h.mercy<=0)h.heard+=.17;h.shake=Math.max(h.shake,.3);play('creak'+(Math.random()*2|0),.42,.15,range(1.05,1.25),.3)
+ }else if(wanted<-.004&&pull<0&&h.cool<=0){
+  h.cool=.7;if(h.mercy<=0)h.heard+=.2;h.shake=Math.max(h.shake,.35);play('knock',.27,.1,1.3,.3,0,2300)
+ }
+ const off=Math.abs(h.gap-DOOR_REST)-half;h.off=off;
+ if(off>0){if(h.mercy<=0)h.heard+=dt*(.27+1.45*off)*(1+.03*n)}
+ else h.heard-=.1*dt;
+ h.heard=Math.max(0,h.heard);
+ if(h.heard<1)return;
+ h.strikes++;
+ if(h.strikes>1){seize(foe,true);return}
+ h.heard=.38;h.gap=.92;h.shake=1;h.cool=.9;h.mercy=1.25;h.speed=0;if(foe?.seek)foe.seek.t-=1.7;
+ play('slam',.46*Math.max(.35,settings.scare*.01),.1,1.1,.2,0,3000);play('creak1',.45,.2,.86,.3,.05);play('throat2',.5,0,.84,.2,.12);
+ tell('Он дёрнул дверцу! Плавно верни её на место.',2.4)
+}
+function seize(m,closet=false){
+ hideLoss=closet;
+ if(hide){P.a=hide.face;hide=null}
+ caught=true;mapOpen=false;scareTime=0;
+ P.a=Math.atan2(m.y-P.y,m.x-P.x);P.pitch=0;m.held=m.move=m.pounce=0;m.climb=0;m.backTurn=0;
+ m.lean=Math.random()<.5?-1:1;attackSound()
+}
+// The route to one point of the flat, cell by cell.
+function stroll(m,s,to,speed,dt){
+ const goal=cell(to);
+ if(s.goal!==goal){s.goal=goal;s.field=s.field||new Int16Array(map.length);bfs(goal,s.field)}
+ const c=cell(m),d=Math.hypot(to.x-m.x,to.y-m.y);let tx=to.x,ty=to.y;
+ if(c!==goal){
+  let v=s.field[c]<0?1e6:s.field[c],b=c;
+  for(const k of [c-1,c+1,c-MW,c+MW])if(s.field[k]>=0&&s.field[k]<v){v=s.field[k];b=k}
+  if(b!==c){tx=b%MW+.5;ty=(b/MW|0)+.5;if(!los(m.x,m.y,tx,ty)){tx=c%MW+.5;ty=(c/MW|0)+.5}}
+ }
+ speed*=clamp(.35+d*1.3);
+ const mag=Math.max(.001,Math.hypot(tx-m.x,ty-m.y)),ds=Math.min(speed*dt,mag);
+ m.x+=(tx-m.x)*ds/mag;m.y+=(ty-m.y)*ds/mag;
+ m.move=mix(m.move,clamp(speed/3.34),clamp(dt*10));
+ if(speed>.12)footfalls(m,ds,m.visible);
+ return d<.045
+}
+// He has lost sight of Mark: he looks round the room, comes up to the wardrobe and listens.
+function prowl(dt){
+ const m=foe,h=hide,f=h.f,r=rooms[roomOf[idx(f.x,f.y)]],front=closetPoint(f,-.72);
+ let s=m.seek;
+ if(!s){
+  s=m.seek={step:'come',t:0,all:0,knows:h.seen,spot:null,goal:-1};
+  // A wardrobe used before is checked first.
+  if(!s.knows&&f.uses<3){
+   const free=r.cells.filter(c=>!solid[c]&&Math.hypot(c%MW+.5-front.x,(c/MW|0)+.5-front.y)>1.5);
+   if(free.length){const c=free[Math.random()*free.length|0];s.spot={x:c%MW+.5,y:(c/MW|0)+.5}}
+  }
+ }
+ const d=lengthTo(m);
+ m.age+=dt;s.all+=dt;m.held=m.exposed=m.freeze=m.pounce=m.lightHold=0;
+ if(!s.knows)m.bridge=false;
+ gaitTick(m,dt);climbTick(m,dt,[]);
+ m.visible=los(P.x,P.y,m.x,m.y);near=clamp(1-d/8)*(m.visible?.86:.55);
+ if(m.age<m.still&&!s.knows){m.move=mix(m.move,0,clamp(dt*10));return}
+ if(m.backTurn&&s.step!=='listen'){m.backTurn=0;m.flipT=.65}
+ if(s.step==='come'){
+  const inside=roomOf[cell(m)]===r.i,speed=s.knows?LV.speed*1.3:inside?1.28+.03*curLevel:Math.max(1.9,LV.speed*.72);
+  if(stroll(m,s,s.spot||front,speed,dt)){
+   if(s.spot){s.spot=null;s.step='look';s.t=range(.9,1.6)}
+   else if(s.knows){if(h.phase!=='in')seize(m,true);return}
+   else if(h.phase==='sit'){
+    s.step='listen';s.t=0;s.stay=Math.min(13,5.8+.3*curLevel+1.3*(f.uses-1));
+    h.phase='listen';h.t=0;h.gustT=1.7;h.mercy=.9;h.heard=0;h.hand=0;closetRuns++;save('closet',closetRuns);
+    play('drag',.2,.1,.85,.3)
+   }
+  }
+  if(s.all>26&&s.step==='come'&&!s.knows){calmDown(m)}
+  return
+ }
+ m.move=mix(m.move,0,clamp(dt*10));
+ if(s.step==='look'){s.t-=dt;if(s.t<=0)s.step='come';return}
+ // Listening: he leans in to the gap and away again.
+ s.t+=dt;
+ const lean=.075*Math.sin(s.t*1.15-1)+.03*Math.sin(s.t*2.9),k=closetPoint(f,-.72+lean);
+ m.x=mix(m.x,k.x,clamp(dt*4));m.y=mix(m.y,k.y,clamp(dt*4));
+ if(s.t>=s.stay)calmDown(m)
+}
+function calmDown(m){
+ repel();dread=.22;grace=6;m.seek=null;
+ if(hide&&hide.phase==='listen'){hide.phase='sit';hide.t=0}
+ play('drag',.24,0,.8,.4);tell('Он уходит…',2.2)
+}
+// ---- the picture from inside: two raw boards with a gap between them
+let closetArt=false,slit=null;
+// The visible strip in pixels of the picture, with a margin for the glow of the lamps.
+function closetSlit(){
+ if(!slit)return null;
+ const a=clamp(slit[0]-.06),b=clamp(slit[1]+.06);
+ return b>a?[Math.floor(a*W),Math.ceil((b-a)*W)]:null
+}
+function paintCloset(){
+ closetArt=true;
+ const rnd=mulberry(4747),c=document.createElement('canvas'),w=c.width=640,H=c.height=900,g=c.getContext('2d');
+ for(let b=0;b<4;b++){
+  const x=b*w/4,q=.86+rnd()*.28;
+  g.fillStyle='rgb('+[74*q,47*q,30*q].map(Math.round)+')';g.fillRect(x,0,w/4,H);
+  for(let i=0;i<150;i++){
+   const X=x+rnd()*w/4,a=rnd()*TAU,k=2+rnd()*5;g.strokeStyle=rnd()<.62?'rgba(22,11,5,'+(.06+rnd()*.24)+')':'rgba(150,104,66,'+(.04+rnd()*.1)+')';g.lineWidth=.5+rnd()*1.7;
+   g.beginPath();for(let y=0;y<=H;y+=30)g.lineTo(X+Math.sin(a+y/170)*k,y);g.stroke()
+  }
+  for(let i=0;i<2;i++){
+   const X=x+30+rnd()*(w/4-60),Y=rnd()*H;for(let k=9;k>0;k--){g.strokeStyle='rgba(20,9,4,.42)';g.lineWidth=1.3;g.beginPath();g.ellipse(X,Y,k*1.5,k*3.1,0,0,TAU);g.stroke()}
+  }
+  g.fillStyle='rgba(6,3,1,.86)';g.fillRect(x,0,3,H);g.fillStyle='rgba(170,120,78,.15)';g.fillRect(x+3,0,1.5,H)
+ }
+ for(const y of [150,690]){
+  const v=g.createLinearGradient(0,y,0,y+82);v.addColorStop(0,'#5d3d27');v.addColorStop(.1,'#4b301e');v.addColorStop(1,'#332013');
+  g.shadowColor='#000';g.shadowBlur=18;g.shadowOffsetY=7;g.fillStyle=v;g.fillRect(0,y,w,82);g.shadowColor='transparent';
+  for(let i=0;i<70;i++){g.fillStyle='rgba(18,8,3,'+rnd()*.3+')';g.fillRect(rnd()*w,y+rnd()*82,60+rnd()*220,1)}
+  for(let b=0;b<4;b++)for(const q of [.3,.72]){const X=(b+q)*w/4,Y=y+24+30*(q>.5);g.fillStyle='#120b07';g.beginPath();g.arc(X,Y,5,0,TAU);g.fill();g.fillStyle='#8d8276';g.beginPath();g.arc(X-1,Y-1,2.6,0,TAU);g.fill()}
+ }
+ // Somebody has already sat here and counted.
+ g.lineCap='round';for(let k=0;k<3;k++)for(let i=0;i<5;i++){
+  const x=70+k*92+i*13,y=430+k*13+rnd()*5;for(const [o,s] of [[1.5,'rgba(12,5,2,.75)'],[0,'rgba(184,139,98,.62)']]){g.strokeStyle=s;g.lineWidth=2.1;g.beginPath();if(i<4){g.moveTo(x+o,y+o);g.lineTo(x+3+o+rnd()*3,y+44+o)}else{g.moveTo(x-60+o,y+31+o);g.lineTo(x+2+o,y+9+o)}g.stroke()}
+ }
+ const url='url('+c.toDataURL('image/jpeg',.86)+')';for(const id of ['leafL','leafR'])$(id).style.backgroundImage=url
+}
+function closetView(){
+ const el=$('closet'),h=hide;slit=null;
+ $('ui').classList.toggle('inCloset',!!h);
+ if(!h){if(!el.hidden)el.hidden=$('hold').hidden=true;return}
+ if(!closetArt)paintCloset();
+ el.hidden=false;
+ const inside=h.phase==='in'?h.placed:h.phase==='out'?!h.placed:true,doors=$('closetIn');
+ doors.style.visibility=inside?'visible':'hidden';$('closetBlack').style.opacity=h.black;
+ if(inside){
+  const turn=Math.atan2(Math.sin(P.a-h.face),Math.cos(P.a-h.face)),j=h.shake*h.shake,R=()=>(Math.random()-.5)*j;
+  const x=-Math.tan(turn)*F/W*100+R()*2.2,y=Math.tan(P.pitch)*F/H*100+R()*1.6,g=h.gap;
+  doors.style.transform='translate('+x.toFixed(2)+'%,'+y.toFixed(2)+'%)';
+  // The gap in percent of the screen: narrow when shut, a third when wide open.
+  const right=.7+7.5*g+22*g*g*g;
+  $('leafL').style.transform='translateX('+(-2.1).toFixed(2)+'%) rotateY(-2deg)';
+  $('leafR').style.transform='translateX('+(right/1.5).toFixed(2)+'%) rotateY('+(2+22*g).toFixed(2)+'deg)';
+  slit=[(46.8+x)/100,(50+right+x)/100];
+  const k=closetPoint(h.f,-1),lit=clamp(lightAt(k.x,k.y)*1.5),m=foe||departing,shade=m&&m.visible?1-.62*clamp(1.9-lengthTo(m)):1;
+  doors.style.setProperty('--lit',(.1+.9*lit*shade).toFixed(3))
+ }
+ const on=h.phase==='listen';$('hold').hidden=!on;
+ if(!on)return;
+ const half=doorHalf(),bad=h.off>0;
+ $('holdZone').style.left=(DOOR_REST-half)*100+'%';$('holdZone').style.width=half*200+'%';
+ $('holdMark').style.left=h.gap*100+'%';$('holdBar').classList.toggle('bad',bad);
+ $('holdEar').style.transform='scaleX('+clamp(h.heard)+')';$('holdEars').style.color=h.heard>.6?'var(--red)':h.heard>.3?'var(--amber)':'';
+ label('holdTip',closetRuns>4?'':touchMode?'Плавно веди пальцем влево и вправо. Держи метку в светлой зоне':'Плавно веди мышь или жми ←\u00a0→. Держи метку в светлой зоне')
+}
 function outage(){
+ if(hide)dropCloset();
  if(touchMode)cancelTouch();
  trip=.01;ovTimer=0;mapOpen=false;resetT=0;chargeT=inrush=0;
  lamps.forEach(l=>{l.old=l.lvl;l.lvl=0});play('trip',.64,0,.74,.36);dread=1;appear(true)
@@ -5695,7 +5978,8 @@ function update(dt){
   if(scareTime>1.84){loseLife();overlay('lost')}
   return
  }
- if(!mapOpen){
+ if(hide)closetTick(dt);
+ else if(!mapOpen){
   P.a+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*2.12;
   const vertical=(keys.ArrowUp?1:0)-(keys.ArrowDown?1:0);
   if(vertical)P.pitch=clamp(P.pitch+vertical*dt*1.4,-pitchLimit,pitchLimit);
@@ -5773,6 +6057,7 @@ function update(dt){
    if(ri===0&&!firstSwitch&&lamps[0].lvl===1)rate=.24;
    if(running&&rate>0)rate*=1.12;
    if(grace>0&&rate>0)rate*=.6;
+   if(hide)rate=1.05;
    if(unlocked)rate=-2;
    const before=dread;
    dread=clamp(dread+dt*rate/LV.dreadT);
@@ -5792,7 +6077,7 @@ function update(dt){
    foe.age=Math.max(foe.age,.51)
   }
  }
- if(foe)hunt(dt);else{if(departing)withdraw(dt);near=Math.max(0,near-2*dt)}
+ if(foe&&!caught){if(hide&&hide.phase!=='out')prowl(dt);else hunt(dt)}else if(!foe){if(departing)withdraw(dt);near=Math.max(0,near-2*dt)}
  if((settings.model===2||settings.model===1)&&!caught&&(foe||departing)&&dt>0)tenantTick(foe||departing,dt);
  panic=clamp(dread*.49+near*.63+ovTimer*.18);
  soundTick(dt)
@@ -5902,7 +6187,7 @@ function screenMenu(which){
  if(which==='pause')html=head(lv,'Пауза')+livesRow()+list(primary('Продолжить','resume'),button('Дневник Марка','log'),how,conf,button('Начать главу заново','retry'),esc);
  if(which==='lost'){
   if(gameOver)html=head(lv,'Квартира забрала тебя')+livesRow(0)+'<p class="copy">Утром соседи слышали, как в сорок седьмой кто-то стучал дважды и голосом Марка звал Лею.</p><p class="copy">Все четыре жизни потеряны. Игра начнётся с первой главы.</p>'+list(primary('Начать сначала · 01','restart'),esc);
-  else html=head(lv,'Он поймал тебя')+livesRow()+'<p class="copy"><b>'+(lives===1?'Осталась последняя жизнь.':'Осталось '+lives+' жизни из 4.')+'</b> '+(trip?'Щиток не выдержал. Убавь свет клавишей Q, пока не истёк отсчёт. Дай сети остыть между нажатиями.':'Доберись до яркой лампы и смотри на него, пока он не начнёт пятиться. Ищи его и у пола, и над головой.')+'</p>'+list(primary('Ещё раз','retry'),button('Другая планировка','new'),esc)
+  else html=head(lv,'Он поймал тебя')+livesRow()+'<p class="copy"><b>'+(lives===1?'Осталась последняя жизнь.':'Осталось '+lives+' жизни из 4.')+'</b> '+(hideLoss?'Он услышал тебя в шкафу. Веди дверцу плавно и держи метку в светлой части полоски. А если он видел, как ты прячешься, шкаф не поможет.':trip?'Щиток не выдержал. Убавь свет клавишей Q, пока не истёк отсчёт. Дай сети остыть между нажатиями.':'Доберись до яркой лампы и смотри на него, пока он не начнёт пятиться. Ищи его и у пола, и над головой.')+'</p>'+list(primary('Ещё раз','retry'),button('Другая планировка','new'),esc)
  }
  if(which==='log'){
   const page=story[curLevel-1],previous=curLevel>1?'<p class="loglast">'+story[curLevel-2][2]+'</p>':'';
@@ -5917,7 +6202,7 @@ function screenMenu(which){
  if(which==='help')html=head('Квартира 47','Как выжить')+
   '<p class="copy">Освети все углы в комнатах с проводкой, чтобы открыть входную дверь. <b>План</b> покажет выключатели. Знак × появится там, где света нет. Цифра со знаком + покажет лишнюю нагрузку.</p>'+
   (touchMode?TOUCH_HELP:'<div class="lines"><span><kbd>WASD</kbd> <kbd>Shift</kbd></span><span>Идти и бежать</span><span>Мышь или <kbd>← ↑ ↓ →</kbd></span><span>Осмотреться</span><span><kbd>C</kbd></span><span>Выровнять взгляд</span><span><kbd>E</kbd> <kbd>Q</kbd></span><span>Ярче и тусклее</span><span><kbd>E</kbd></span><span>Открыть дверь</span><span><kbd>M</kbd> <kbd>J</kbd> <kbd>Esc</kbd></span><span>План, дневник и пауза</span></div>')+
-  '<p class="copy">В темноте взгляд задержит Жильца на пару секунд. Дойди до яркой лампы и <b>удерживай его в поле зрения</b>, пока он не попятится. Два быстрых щелчка резко поднимают нагрузку. При перегрузке сразу жми Q. Если выбило щиток, удерживай E. Запасной предохранитель один.</p><p class="copy">На всю игру у тебя <b>4 жизни</b>. После четвёртой поимки придётся начать с первой главы.</p>'+navBack;
+  '<p class="copy">В темноте взгляд задержит Жильца на пару секунд. Дойди до яркой лампы и <b>удерживай его в поле зрения</b>, пока он не попятится. Два быстрых щелчка резко поднимают нагрузку. При перегрузке сразу жми Q. Если выбило щиток, удерживай E. Запасной предохранитель один.</p><p class="copy"><b>В шкафу</b> можно спрятаться, пока он тебя не видит. Он подойдёт послушать, а дверца начнёт открываться сама. Плавно придерживай её '+(touchMode?'пальцем':'мышью или стрелками')+'. Дёрнешь — скрипнет.</p><p class="copy">На всю игру у тебя <b>4 жизни</b>. После четвёртой поимки придётся начать с первой главы.</p>'+navBack;
  if(which==='options'){
   const slider=(name,k,min=0,max=100)=>'<label for="'+k+'">'+name+(k==='fov'?' <span class="warm" id="degrees">'+settings.fov+'°</span>':'')+'</label><input type="range" id="'+k+'" min="'+min+'" max="'+max+'" value="'+settings[k]+'">';
   html=head('Квартира 47','Настройки')+'<div class="lines">'+slider('Общая громкость','volume')+slider('Свои шаги','steps')+slider('Шаги Жильца','pursuit')+slider('Скример','scare')+slider('Яркость','light')+slider('Угол обзора','fov',64,94)+slider('Чувствительность','sens')+
@@ -6160,6 +6445,7 @@ addEventListener('mouseup',()=>drag=false);
 addEventListener('mousemove',e=>{
  if(state!=='play'||caught||mapOpen||!(locked||drag))return;
  const scale=.00067+settings.sens*.000032;
+ if(closetPull(clamp(e.movementX||0,-220,220)*scale*.84))return;
  P.a+=clamp(e.movementX||0,-220,220)*scale;
  P.pitch=clamp(P.pitch-clamp(e.movementY||0,-220,220)*scale,-pitchLimit,pitchLimit)
 });
@@ -6189,7 +6475,7 @@ addEventListener('keydown',e=>{
  if(k==='KeyJ'){pause();screenMenu('log');return}
  if(k==='KeyC'&&!mapOpen)P.pitch=0;
  if(k==='KeyE')adjust(1);if(k==='KeyQ')adjust(-1);
- if((k==='KeyM'||k==='Tab')&&!trip){mapOpen=!mapOpen;play('paper',.196,0,mapOpen?.92:1.15,.08);hud()}
+ if((k==='KeyM'||k==='Tab')&&!trip&&!hide){mapOpen=!mapOpen;play('paper',.196,0,mapOpen?.92:1.15,.08);hud()}
 });
 addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>{release();pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();if(ac)ac.suspend().catch(()=>{})}else unlockSound()});
@@ -6239,7 +6525,7 @@ touchPad.addEventListener('pointerdown',e=>{
  if(mapOpen){togglePlan();return}
  try{touchPad.setPointerCapture(e.pointerId)}catch(_){}
  const x=stageX(e),y=stageY(e);
- if(x<stageW()*.44){
+ if(!hide&&x<stageW()*.44){
   if(stick.id>=0)return;
   stick.id=e.pointerId;stick.on=true;stick.run=false;stick.ox=x;stick.oy=y;stick.x=stick.y=0;stickShow()
  }else if(look.id<0){
@@ -6258,6 +6544,7 @@ touchPad.addEventListener('pointermove',e=>{
  }else if(e.pointerId===look.id){
   const dx=x-look.x,dy=y-look.y;look.x=x;look.y=y;
   if(state!=='play'||caught||mapOpen)return;
+  if(closetPull(dx/(stageW()*.42)))return;
   const scale=(.00067+settings.sens*.000032)*2.3;
   P.a+=clamp(dx,-120,120)*scale;
   P.pitch=clamp(P.pitch-clamp(dy,-120,120)*scale,-pitchLimit,pitchLimit)
@@ -6284,18 +6571,19 @@ function cancelTouch(){
  stickOff();look.tap=false
 }
 function togglePlan(){
- if(trip||caught)return;
+ if(trip||caught||hide)return;
  cancelTouch();mapOpen=!mapOpen;play('paper',.196,0,mapOpen?.92:1.15,.08);hud()
 }
 const pIcons={
  plus:'M5 12h14M12 5v14',minus:'M5 12h14',
+ closet:'M5 3h14v17H5zM12 3v17M9.8 10.5v2.5M14.2 10.5v2.5M7 20v2M17 20v2',
  door:'M3 21h18M5 21V3h11v18M9 12h.1M13 12h9m-3-3 3 3-3 3',
  knock:'M4 20v-6a2 2 0 0 1 4 0v-4a2 2 0 0 1 4 0V9a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v5l-3 5H7zM9 3 7 1m10 2 2-1m-6 2V1',
  repair:'M20 8a6 6 0 0 1-7 7l-6 6a2.8 2.8 0 0 1-4-4l6-6a6 6 0 0 1 7-7l-4 4 4 4z',
  fuse:'M14 2 4.8 13H11l-1 9L20 10h-7z'
 };
 function attr(el,k,v){if(el.getAttribute(k)!==String(v))el.setAttribute(k,String(v))}
-function mobileHud(r,l,goal,warn){
+function mobileHud(r,l,goal,warn,closet){
  label('chapterNum',pair(curLevel));
  label('roomName',r?themes[r.theme]:'Коридор');
  label('roomLight',r&&!r.blind?Math.min(100,Math.floor((r.min+.00001)/THR*100))+'%':r?.identified?'×':'');
@@ -6310,12 +6598,15 @@ function mobileHud(r,l,goal,warn){
  $('ui').classList.toggle('hasNotice',!!$('notice').textContent);
  const panel=$('actions'),plus=$('tplus'),minus=$('tminus'),steps=$('stepsLight');
  const door=l===exitDoor,light=!!l&&!door&&!trip&&!unlocked,choice=door&&unlocked&&curLevel===10&&!endingTogether&&!answering&&!trip;
- panel.hidden=!trip&&!light&&!door;
+ const wardrobe=!trip&&(closet||hide?.phase==='sit');
+ panel.hidden=!trip&&!light&&!door&&!wardrobe;
  if(panel.hidden)return;
  let title='',add=0,dec=false,inc=false,icon='plus',desc='Ярче',hold=false;
  if(trip){
   title=spare?(resetT>0?'Щиток · '+Math.min(99,Math.floor(resetT/1.66*100))+'%':'Удерживай'):'Нет предохранителя';
   inc=hold=!!spare;icon='fuse';desc='Удерживай, чтобы заменить предохранитель'
+ }else if(wardrobe){
+  title=hide?'Выйти':'Спрятаться';inc=true;icon=hide?'door':'closet';desc=hide?'Выйти из шкафа':'Спрятаться в шкафу'
  }else if(door){
   title=!unlocked?'Дверь заперта':answering?'Тихо…':choice?'Квартира 47':'Открыть дверь';
   dec=choice;inc=unlocked&&!answering;icon='door';desc='Открыть дверь'
@@ -6326,10 +6617,10 @@ function mobileHud(r,l,goal,warn){
  }
  label('targetName',title);label('delta',add?'+'+add:'');
  $('delta').hidden=!add;$('delta').classList.toggle('warn',warn||load+add>capEff);
- steps.hidden=!light||!!l.broken;if(!steps.hidden)steps.dataset.level=l.lvl;
+ steps.hidden=!light||wardrobe||!!l.broken;if(!steps.hidden)steps.dataset.level=l.lvl;
  panel.classList.toggle('ending',choice);
  // Keep the plus under the same thumb through all four brightness levels.
- minus.hidden=light?!!l.broken:!dec;plus.hidden=!light&&!inc;
+ minus.hidden=light&&!wardrobe?!!l.broken:!dec;plus.hidden=!light&&!inc;
  attr(plus,'aria-disabled',!inc);attr(minus,'aria-disabled',!dec);
  attr(plus,'aria-label',desc);attr(minus,'aria-label',choice?'Постучать дважды':'Тусклее');
  attr($('decIcon'),'d',choice?pIcons.knock:pIcons.minus);attr($('incIcon'),'d',pIcons[icon]);
@@ -6376,6 +6667,9 @@ function plan(){
   if(!rooms[l.room].seen)continue;
   let x=l.ix*S,y=l.iy*S;mc.save();mc.translate(x,y);mc.rotate(.785);mc.lineWidth=2;mc.strokeStyle=l.broken?'#ff7457':'#ffda9d';mc.fillStyle=l.lvl?'#ffdb96':'#142221';mc.fillRect(-5,-5,10,10);mc.strokeRect(-5,-5,10,10);mc.restore()
  }
+ for(const r of rooms)if(r.seen)for(const f of r.furniture)if(isCloset(f)){
+  const k=closetPoint(f,.3);mc.save();mc.translate(k.x*S,k.y*S);mc.rotate(Math.atan2(f.d[1],f.d[0]));mc.lineWidth=1.6;mc.strokeStyle='#e8d6b6';mc.fillStyle='#2a1c12';mc.fillRect(-4.5,-9.5,9,19);mc.strokeRect(-4.5,-9.5,9,19);mc.beginPath();mc.moveTo(-4.5,0);mc.lineTo(4.5,0);mc.stroke();mc.restore()
+ }
  const e=exitDoor;mc.save();mc.translate(e.x*S,e.y*S);mc.rotate(Math.atan2(e.d[1],e.d[0]));mc.fillStyle=unlocked?'#bcffdd':'#fc8363';mc.fillRect(-6,-14,12,28);mc.restore();
  mc.save();mc.translate(P.x*S,P.y*S);mc.rotate(P.a);mc.fillStyle='#fff';mc.shadowBlur=9;mc.shadowColor='#000';mc.beginPath();mc.moveTo(15,0);mc.lineTo(-11,-10);mc.lineTo(-7,0);mc.lineTo(-11,10);mc.closePath();mc.fill();mc.restore();
  $('mapTip').textContent=tk(powerDraw>capEff?'Перегрузка · '+warningTime().toFixed(1)+' с　·　M закрыть':foe?'Он идёт. Закрой план клавишей M.':'Тревога '+Math.round(dread*100)+'%　 ·　 + расход сверх минимума　 ·　 M закрыть')
@@ -6393,7 +6687,7 @@ function hud(){
  if(touchMode){
   if(mapOpen&&$('plan').hidden)cancelTouch();
   attr($('tmap'),'aria-label',mapOpen?'Закрыть план':'План квартиры');
-  $('tmap').hidden=!!trip
+  $('tmap').hidden=!!trip||!!hide
  }
  $('plan').hidden=!mapOpen;if(mapOpen){plan();return}
  let r=rooms[roomOf[cell(P)]],l=focusedItem(),lit=lightAt(P.x,P.y);
@@ -6409,13 +6703,15 @@ function hud(){
  else if(foe&&foe.held)goal='Отступай к свету';
  else if(foe&&foe.age>1.35)goal=touchMode?'Отступай, глядя на него':'Смотри на него и отступай';
  else if(unlocked&&curLevel===10&&!endingTogether)goal='Найди Лею за дверью';
+ if(hide)goal=listening()?'Придержи дверцу':foe?(foe.seek?.knows?'Он видел тебя. Выходи!':'Сиди тихо'):departing?'Он уходит':'Затаись';
  label('objective',goal);label('progress',unlocked?'Выход отмечен на плане　·　M':winT?'Стабилизация　'+(LV.hold-winT).toFixed(1)+' с':'Освещено комнат　'+(required-darkCount)+' / '+required);
  $('net').style.color=powerDraw>capEff?'var(--red)':'var(--amber)';
  $('fear').style.color=dread>.72?'var(--red)':'var(--ivory)';
  label('watts',trip?'ВЫКЛ':powerDraw+' / '+capEff);label('anx',foe?(foe.held?'ЗАМЕР':'РЯДОМ'):departing&&departing.elapsedBack<2?'УХОДИТ':Math.round(dread*100)+'%');
  $('load').style.transform='scaleX('+clamp(powerDraw/capEff)+')';$('anxiety').style.transform='scaleX('+dread+')';
  $('runbar').style.opacity=stamina<.965?.7:0;$('run').style.transform='scaleX('+stamina+')';
- $('aim').classList.toggle('active',!!l&&!trip);
+ const spot=hide||l?null:aimed(),closet=isCloset(spot);
+ $('aim').classList.toggle('active',(!!l||closet)&&!trip);
  const warn=powerDraw>capEff&&!trip;
  const silent=audioError||ac&&ac.state==='suspended'&&elapsed>1;
  label('notice',warn?'Перегрузка　·　Q убавить　·　'+warningTime().toFixed(1)+' с':trip?'':silent?'Звук приостановлен. Проверь звук в настройках.':toastT>0?guide:surgeT>0?'Просадка сети　·　'+surgeT.toFixed(1)+' с':ovTimer>.18?'Щиток остывает':'');
@@ -6423,9 +6719,11 @@ function hud(){
  $('notice').classList.toggle('voice',voiceOn&&toastT>0&&!warn&&!trip);
  label('story',storyLine);
  $('story').style.opacity=storyDelay<=0&&storyTime>0&&!foe&&!departing&&!trip&&toastT<=0&&!warn?1:0;
- if(touchMode){mobileHud(r,l,goal,warn);return}
+ if(touchMode){mobileHud(r,l,goal,warn,closet);return}
  let msg='';
  if(trip)msg=spare?'<strong>Запасной предохранитель</strong><br>Удерживай <kbd>E</kbd>　'+Math.floor(resetT*60)+'%':'<span class="warn">Предохранителей больше нет</span>';
+ else if(hide)msg=hide.phase==='sit'?'<strong>В шкафу</strong><br><kbd>E</kbd> Выйти':'';
+ else if(closet)msg='<strong>Шкаф</strong><br><kbd>E</kbd> Спрятаться';
  else if(l===exitDoor&&unlocked&&curLevel===10){
   msg=answering?'<strong>За дверью тихо</strong>':endingTogether?'<strong>Лея</strong><br><kbd>E</kbd> Открыть':'<strong>Квартира 47</strong><br><kbd>Q</kbd> Постучать дважды　<kbd>E</kbd> Открыть сразу'
  }
