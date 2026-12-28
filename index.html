@@ -70,6 +70,14 @@ h2{font:400 clamp(38px,calc(var(--vw)*5.4),105px)/1.05 var(--serif);margin:14px 
 #aim.active{width:11px;height:11px;background:transparent;border:1px solid #fff1cf}
 #notice,#prompt,#story{position:absolute;left:50%;transform:translateX(-50%);text-align:center}
 #notice{top:20%;width:60%;font-size:clamp(14px,calc(var(--vw)*1.22),24px);line-height:1.5;color:#ffe7c7}
+#opened{position:absolute;left:50%;top:21%;transform:translate(-50%,10px);width:min(92%,760px);padding:22px 30px 24px;text-align:center;opacity:0;transition:opacity .5s,transform .5s;pointer-events:none;z-index:5;background:radial-gradient(closest-side,#040706d9,#04070699 60%,transparent)}
+#opened.on{opacity:1;transform:translate(-50%,0)}
+#opened .eyebrow{color:#a9e6cf;justify-content:center}#opened .eyebrow:before{display:none}
+#opened b{display:block;margin:.24em 0 .2em;font:400 clamp(27px,calc(var(--vw)*3.5),54px)/1.12 var(--serif);color:#fff3dc;text-shadow:0 0 34px #ffb55c99,0 2px 6px #000}
+#opened span{font-size:clamp(13px,calc(var(--vw)*1.2),20px);color:#e6dcc8}
+#ui.opening :is(#story,#notice){visibility:hidden}
+#goal.open :is(#objective,#progress),#phoneTask.open{color:#a9e6cf}
+#goal.open #progress{font-size:clamp(17px,calc(var(--vw)*1.45),25px)}
 #story{top:28%;font:italic clamp(18px,calc(var(--vw)*1.62),30px)/1.42 var(--serif);width:min(61%,695px);text-wrap:balance;transition:opacity .46s;text-shadow:0 2px 4px #000,0 1px 11px #000,0 1px 25px #000}
 .journal p{margin:0 0 1.1em}.loglast{color:var(--muted);padding-bottom:1.1em;border-bottom:1px solid #857b674c}
 .journal,.closing{font:400 clamp(19px,calc(var(--vw)*1.62),31px)/1.45 var(--serif);max-width:min(660px,calc(var(--vw)*77));text-wrap:pretty}
@@ -360,6 +368,7 @@ body.touch #holdName{display:none}
   <div id="goal"><div class="eyebrow" id="level"></div><div id="objective"></div><div id="progress"></div><div id="hudLives" class="lives" aria-label="Жизни"></div></div>
   <div id="location"><strong id="place"></strong><div id="condition" class="tag"></div></div>
   <div id="aim"></div><div id="story"></div><div id="notice"></div>
+  <div id="opened" role="status"><div class="eyebrow">Все комнаты освещены</div><b>Входная дверь отперта</b><span id="openedSub"></span></div>
   <div id="meters">
    <div class="meter" id="net"><div class="tag"><span>Щиток</span><span id="watts"></span></div><div class="rule"><div id="load"></div></div></div>
    <div class="meter" id="fear"><div class="tag"><span>Тревога</span><span id="anx"></span></div><div class="rule"><div id="anxiety"></div></div></div>
@@ -407,7 +416,7 @@ body.touch #holdName{display:none}
 'use strict';
 const $=s=>document.getElementById(s),cv=$('view'),ctx=cv.getContext('2d',{alpha:false}),mm=$('mm'),mc=mm.getContext('2d');
 const PI=Math.PI,TAU=2*PI,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,f)=>a+(b-a)*f,sq=x=>x*x,range=(a,b)=>a+(b-a)*Math.random(),pair=x=>String(x).padStart(2,'0');
-const themes=['Гостиная','Спальня','Кухня','Кабинет','Ванная','Прихожая'];
+const themes=['Гостиная','Спальня','Кухня','Кабинет','Ванная','Столовая','Прихожая'];
 const titles=['Прихожая','Гостиная','Спальня','Кухня','Детская','Длинный коридор','Кабинет','Ванная','Антресоль','Щитовая'];
 const story=[
  ['Лея пропала три дня назад. Сегодня в 03:17 с её номера пришло сообщение.','«Марк, я в нашей старой квартире. Включи везде свет. И не зови меня по имени».','Мы уехали из сорок седьмой двадцать лет назад и больше не возвращались. В замке торчит ключ Леи с жёлтой бусиной. Я открываю дверь, а за ней не лестница. За ней снова наша прихожая. Снова номер 47.'],
@@ -448,7 +457,7 @@ function answerDoor(){
 }
 function storyTick(dt){
  if(storyDelay>0)storyDelay-=dt;
- else if(!mapOpen&&!foe&&!departing&&!trip&&toastT<=0&&load<=capEff)storyTime-=dt;
+ else if(!mapOpen&&!foe&&!departing&&!hide?.after&&!trip&&toastT<=0&&load<=capEff)storyTime-=dt;
  if(answering>0){
   const prev=answering;answering=Math.max(0,answering-dt);
   if(prev>1.1&&answering<=1.1){knocks(1,sideOf(exitDoor),0,true);tell('Один удар в ответ.',2.8)}
@@ -460,7 +469,7 @@ function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a
 const pick=a=>a[rnd()*a.length|0],shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 function saved(k,d){try{let v=localStorage.getItem('shch_'+k);return v===null?d:+v}catch(e){return d}}
 function save(k,v){try{localStorage.setItem('shch_'+k,v)}catch(e){}}
-const settings={gait:0,fov:clamp(saved('fov',78),64,94),pursuit:clamp(saved('pursuit',85),0,100),scare:clamp(saved('scare',84),0,100),steps:clamp(saved('steps',48),0,100),face:3,volume:saved('vol',65),sens:saved('sens',50),light:saved('light',50),motion:saved('motion',1),quality:2,model:2};
+const settings={gait:0,fov:clamp(saved('fov',78),64,94),pursuit:clamp(saved('pursuit',85),0,100),scare:clamp(saved('scare',84),0,100),steps:clamp(saved('steps',48),0,100),haunt:clamp(saved('haunt',80),0,100),face:3,volume:saved('vol',65),sens:saved('sens',50),light:saved('light',50),motion:saved('motion',1),quality:2,model:2};
 const touchGuess=(navigator.maxTouchPoints>1&&!matchMedia('(pointer:fine)').matches)||/Android|iPhone|iPod|Mobi/i.test(navigator.userAgent);
 let touchMode=false,pickTouch=false;
 // Some app browsers (Threads, Instagram) and a locked iPhone never rotate the page.
@@ -501,6 +510,12 @@ const warningTime=()=>Math.max(0,(TRIP_TIME-ovTimer)/heatRate());
 const heatRate=()=>1+Math.min(.44,Math.max(0,powerDraw-capEff-1)*.105);
 function accountPower(){powerDraw=load+(chargeT>0?inrush:0)}
 function roomCost(r){return r.lights.reduce((n,l)=>n+l.t.cost[l.lvl],0)}
+const BRIGHT=.215;
+// The same rule for the label on the screen, for the fear and for him.
+function litHere(edge=BRIGHT){
+ const r=rooms[roomOf[cell(P)]];
+ return !trip&&!r?.blind&&lightAt(P.x,P.y)>=edge&&(firstSwitch||r!==rooms[0]||r.ok)
+}
 function safeHere(){
  const r=rooms[roomOf[cell(P)]];
  if(!r||r.blind||trip)return false;
@@ -559,17 +574,35 @@ function lighting(dt){
   const fright=foe?clamp(1-lengthTo(foe)/6):0;
   const fl=Math.max(ovTimer/TRIP_TIME,fright*.8,surgeT>0?.44:0);
   l.fl=1-fl*(Math.sin(elapsed*17+l.id)>.8?.7:.08)*(.85+.15*Math.sin(elapsed*41));
+  if(blink>0)l.fl*=.05+.3*Math.max(0,Math.sin(elapsed*71+l.id*2));
+  if(dark)l.fl*=darkness();
+  // All the lamps of the flat take a breath when the lock opens.
+  if(openT>4.4)l.fl*=1+.55*Math.sin((6.2-openT)/1.8*PI)**2;
   l.power=l.str*l.fl*POWER
  }
  sumLight(lamps.map(l=>l.t.gain[l.lvl]),L);darkCount=roomStats(L);
  sumLight(lamps.map(l=>l.str*l.fl),Lr);accountPower()
 }
 function lamp(type,r,x,y,d){
- let t=TYPES[type],off=type==='sconce'?.355:type==='floor'?.27:.23;
+ let t=TYPES[type];if(type==='chand'&&r.theme===HALL)t={...t,name:'Плафон',z:1.36};let off=type==='sconce'?.355:type==='floor'?.27:.23;
  let l={type,t,room:r.i,id:lamps.length,ix:x+.5+d[0]*off,iy:y+.5+d[1]*off,d,lvl:0,cur:0,broken:0};
  l.x=type==='chand'?r.cx+.5:l.ix;l.y=type==='chand'?r.cy+.5:l.iy;l.z=t.z;
  if(type==='chand'){l.ix=x+.5+d[0]*.445;l.iy=y+.5+d[1]*.445}
  l.contrib=buildContrib(l);lamps.push(l);r.lights.push(l);return l
+}
+// The last powered room is the hallway: narrow, with the front door at its end.
+const HALL=6;
+// What lies outside a wall. null: another part of the flat is in front of it, so no window there.
+// Otherwise the distance to the wings of the house on the left and on the right.
+function outlook(s,ways){
+ const [u,v]=s.d,X=s.x+.5+u*.5,Y=s.y+.5+v*.5;let l=99,r=99,a0=0,a1=0;
+ for(const [x,y] of ways){
+  const p=x-X,q=y-Y,deep=p*u+q*v,a=q*u-p*v;a0=Math.min(a0,a);a1=Math.max(a1,a);
+  if(deep<.4)continue;if(Math.abs(a)<3)return null;if(deep<2)continue;
+  if(a<0)l=Math.min(l,-a-.9);else r=Math.min(r,a-.9)
+ }
+ const real=(l<26?1:0)+(r<26?2:0);
+ return {l:real&1?l:Math.min(10-a0,17),r:real&2?r:Math.min(10+a1,19),real,side:DIRS.indexOf(s.d)}
 }
 function genLevel(seed,n){
  levelSeed=seed;curLevel=n;rnd=mulberry(seed);
@@ -595,6 +628,7 @@ function genLevel(seed,n){
   const scale=()=>Math.max(4,longest-(rnd()<(n===1?.68:n===2?.42:n===3?.11:n===4?.69:n===5?.39:n===6?.22:n===7?.07:n===8?.68:n===9?.36:.12)?1:0));
   let w=!i?4:scale(),h=!i?5:scale();
   let x=cx-(w>>1),y=cy-(h>>1),theme=i?names[(i-1)%5]:0;
+  if(i===count-1){theme=HALL;w=3;h=Math.min(7,longest+1);x=cx-1;y=cy-(h>>1)}
   const r={i,x,y,cx,cy,w,h,theme,blind,branch,identified:false,cells:[],seen:false,lights:[],furniture:[],doors:[],ok:false};
   rooms.push(r);for(let j=y;j<y+h;j++)for(let k=x;k<x+w;k++){const c=idx(k,j);r.cells.push(c);roomOf[c]=i;map[c]=0}
  }
@@ -606,6 +640,8 @@ function genLevel(seed,n){
  }
  for(let i=0;i<branches;i++)link(rooms[count+i],rooms[spurs[i]]);
  required=rooms.filter(r=>!r.blind).length;
+ const ways=[];for(let c=0;c<N;c++)if(!map[c])ways.push([c%MW+.5,(c/MW|0)+.5]);
+ {const h=rooms[count-1];for(let k=1;k<5;k++)ways.push([h.cx+.5,h.y+h.h+k])}
  for(const r of rooms){
   let slots=[];
   for(const c of r.cells){
@@ -618,7 +654,7 @@ function genLevel(seed,n){
   shuffle(slots);
   function take(test){let k=slots.findIndex(test);return slots.splice(Math.max(0,k),1)[0]}
   if(r.i===count-1){
-   const s=take(s=>!s.corner&&s.d===south);
+   const s=take(s=>s.x===r.cx&&s.d===south);
    exitDoor={x:s.x+.5+s.d[0]*.48,y:s.y+.5+s.d[1]*.48,d:s.d,room:r.i}
   }
   const install=(s,type)=>{const l=lamp(type,r,s.x,s.y,s.d);if(type==='tv'||type==='desk'||type==='night')solid[idx(s.x,s.y)]=1;return l};
@@ -629,20 +665,26 @@ function genLevel(seed,n){
    const candidates=suitable().sort((a,b)=>score(b)-score(a));
    const target=candidates[Math.floor(rnd()*Math.max(1,candidates.length*(n===1?.9:.43)))];
    const a=r.i?take(s=>s===target):take(s=>s.x===r.x+r.w-1&&s.y===r.cy+1);
-   const type=!r.i?'floor':r.theme===4?'sconce':r.theme===2&&n<4?'chand':pick(['desk','floor','tv','sconce','night']);
+   const type=!r.i?'floor':r.theme===HALL?'chand':r.theme===4?'sconce':r.theme===2&&n<4?'chand':pick(['desk','floor','tv','sconce','night']);
    install(a,type);
    if(r.i){
     const far=suitable().sort((s,t)=>sq(t.x-a.x)+sq(t.y-a.y)-sq(s.x-a.x)-sq(s.y-a.y))[0];
-    if(type!=='chand'||n>3)install(take(s=>s===far),pick(['floor','sconce','desk','tv']));
+    if(type!=='chand'||n>3)install(take(s=>s===far),r.theme===HALL?'sconce':pick(['floor','sconce','desk','tv']));
     sumLight(lamps.map(l=>l.t.gain[2]),L);roomStats(L);
     if(!r.ok&&!r.lights.some(l=>l.type==='chand'))install(take(s=>!s.corner),'chand')
    }
   }
-  let items=[['sofa','book','cabinet','painting','plant','radiator','stool'],['bed','cabinet','painting','radiator','stool','book'],['fridge','sink','stove','table','painting','stool'],['book','table','plant','cabinet','painting','stool'],['sink','washer','radiator','stool'],['cabinet','plant','painting','book','stool']][r.theme];
+  let items=[['sofa','book','cabinet','painting','plant','radiator','stool'],['bed','cabinet','painting','radiator','stool','book'],['fridge','sink','stove','table','painting','stool'],['book','table','plant','cabinet','painting','stool'],['sink','washer','radiator','stool'],['cabinet','table','plant','painting','book','stool'],['coats','cabinet','mirror','shoes']][r.theme];
+  if(r.theme===HALL)slots.sort((a,b)=>sq(b.y)-sq(a.y));
+  else if(r.theme!==4){
+   items=items.filter(i=>i!=='radiator');
+   const views=slots.filter(s=>!s.corner).map(s=>[s,outlook(s,ways)]).filter(e=>e[1]).sort((a,b)=>Math.min(b[1].l,b[1].r)-Math.min(a[1].l,a[1].r));
+   if(views.length){const [s,look]=views[0];take(t=>t===s);r.furniture.push({...s,item:'radiator',dep:.11,look})}
+  }
   for(let item of items){
    if(!slots.length)break;
-   let s=take(s=>r.i===0&&item==='painting'?s.d===east&&s.y===r.cy-1:!s.corner);
-   const dep=({sofa:.48,bed:.74,book:.31,cabinet:.35,painting:.025,plant:.23,radiator:.11,stool:.29,table:.42,fridge:.4,sink:.38,washer:.4,stove:.4})[item];
+   let s=take(s=>r.i===0&&item==='painting'?s.d===east&&s.y===r.cy-1:!s.corner&&(item!=='mirror'||s.y!==r.cy&&s.d!==north));
+   const dep=({sofa:.48,bed:.74,book:.31,cabinet:.35,painting:.025,plant:.23,radiator:.11,stool:.29,table:.42,fridge:.4,sink:.38,washer:.4,stove:.4,coats:.24,mirror:.24,shoes:.28})[item];
    r.furniture.push({...s,item,dep});if(dep>.2)solid[idx(s.x,s.y)]=1
   }
  }
@@ -672,7 +714,7 @@ function genLevel(seed,n){
  lamps[0].lvl=lamps[0].cur=1;
  elapsed=dread=ovTimer=winT=trip=disturbance=scareTime=step=bob=breathless=footT=near=panic=toastT=surgeT=grace=0;
  burnT=LV.burn;surgeNext=LV.surge;stamina=1;foe=departing=null;caught=unlocked=seenOnce=mapOpen=firstSwitch=false;seenCount=1;noiseTimer=5;r.seen=true;
- hide=null;hideLoss=false;apparition=null;firstHunt=false;entryShown=false;answering=0;endingTogether=false;
+ hauntReset();lull=0;lightRoad=null;dark=null;openT=0;wayOut=null;hide=null;hideLoss=lossBack=false;blink=jolt=0;apparition=null;firstHunt=false;entryShown=false;answering=0;endingTogether=false;
  whisper(story[n-1][0],readTime(story[n-1][0]),.46);resetStalker();selectFace();
  lighting(1);goalNotice=0;
 }
@@ -970,7 +1012,7 @@ vec3 bounce(vec2 p){
 const float YG=-4.14,YS=1.62,YP=.9;
 float yb(float x,float a,float b,float e){return smoothstep(a-e,a+e,x)*(1.-smoothstep(b-e,b+e,x));}
 float yn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-vec3 yLamp;
+vec3 yLamp;float yDark=0.;
 vec3 yLight(vec3 p,float up){vec3 q=yLamp-p;float r=dot(q,q);return vec3(.050,.066,.090)*(.7+.3*up)+vec3(1.,.60,.25)*(.95/(1.+.085*r));}
 // A wall of flats on the plane y=Y. The answer is a colour and the distance to it.
 vec4 yBlock(vec3 o,vec3 d,float Y,float x0,float x1,float sd,float px,bool swap){
@@ -1004,7 +1046,7 @@ vec4 yBlock(vec3 o,vec3 d,float Y,float x0,float x1,float sd,float px,bool swap)
   float dx=abs(f.x-.95),out_=yb(f.y,ya-.05,yb1+.05,e)*(1.-smoothstep(hw+.05-e,hw+.05+e,dx)),gl=yb(f.y,ya,yb1,e)*(1.-smoothstep(hw-e,hw+e,dx));
   float bar=(1.-smoothstep(.022,.022+e*1.4,abs(f.x-(stair?.95:1.06))))+(stair?0.:step(1.06,f.x)*(1.-smoothstep(.016,.016+e*1.4,abs(f.y-1.12))));
   r=mix(r,vec3(.60,.60,.57)*l*1.5,out_);r=mix(r,vec3(.70,.76,.84)*l*1.5,yb(f.y,ya-.09,ya-.03,e)*(1.-smoothstep(hw+.06-e,hw+.06+e,dx)));
-  float h=hash(c*1.7+sd*3.1),k=fract(h*91.7);
+  float h=yDark>0.&&c.y==2.?1.:hash(c*1.7+sd*3.1),k=fract(h*91.7);
   vec3 g=vec3(.012,.018,.026)+vec3(.02,.028,.04)*smoothstep(ya,yb1,f.y);
   if(stair)g=vec3(.62,.50,.27)*(.16+.12*k)*(.8+.2*sin(uTime*(k>.8?21.:0.)));
   else if(h<.17){
@@ -1028,8 +1070,11 @@ float yTree(vec3 o,vec3 d,float Y,float X,float hgt,float flip,float px){
  float t=(Y-o.y)/d.y;vec3 p=o+d*t;vec2 q=vec2((p.x-X)/(hgt*.74)*flip+.5,1.-(p.z-YG)/hgt);if(q.x<.01||q.x>.99||q.y<.01||q.y>.995)return 0.;
  float g=px*t/hgt;return 1.-smoothstep(.25,.75,textureGrad(uHdA,vec3(vec2(1024.+q.x*512.,q.y*692.+4.)/2048.,3.),vec2(g*.34,0.),vec2(0.,g*.34)).r);
 }
-vec3 yard(vec3 o,vec3 d,float id){
- float px=length(fwidth(d))*.5+.0002,m=hash(vec2(id,3.7))<.5?-1.:1.,sd=floor(hash(vec2(id,1.3))*40.);o.x*=m;d.x*=m;
+// w: distance to the wing of this house on the left and on the right, a number of the facade,
+// and which of the wings hold rooms of this very flat (their windows stay dark).
+vec3 yard(vec3 o,vec3 d,vec4 w){
+ float px=length(fwidth(d))*.5+.0002,sd=floor(hash(vec2(w.z,1.3))*40.);bool two=w.w>1.5,one=mod(w.w,2.)>.5;
+ if(w.y<w.x){o.x=-o.x;d.x=-d.x;w.xy=w.yx;bool t=one;one=two;two=t;}
  yLamp=vec3(-1.5,13.4,YG+4.9);
  float az=d.x/d.y;vec3 c=mix(vec3(.052,.050,.056),vec3(.014,.021,.034),smoothstep(-.02,.45,d.z))+vec3(.030,.016,.006)*exp(-max(d.z,0.)*9.);
  c*=.8+.4*yn(vec2(az*2.,d.z*7.)+uTime*.012);float T=300.;
@@ -1041,20 +1086,18 @@ vec3 yard(vec3 o,vec3 d,float id){
   s=mix(s,vec3(.30,.29,.29),(1.-smoothstep(.25,.55,abs(p.x-1.1-.9*sin(p.y*.4))))*.6);
   vec3 q=yLamp-p;c=s*(yLight(p,1.)+vec3(1.,.60,.25)*(1.5*q.z/(2.+pow(dot(q,q),1.12))))*1.25;
  }
- vec4 b=yBlock(o,d,23.5,-19.,28.,sd,px,false);if(b.w>0.&&b.w<T){c=b.rgb;T=b.w;}
- // the next house stands across the yard: its long side runs away from the window
- vec4 a=yBlock(o.yxz,d.yxz,5.4,8.6,21.,sd+7.,px,true);if(d.x>0.&&a.w>0.&&a.w<T){c=a.rgb*vec3(1.05,.97,.92);T=a.w;}
- float te=(8.6-o.y)/d.y;vec3 g=o+d*te;if(g.x>5.4&&g.z>YG&&g.z<YG+YP+5.*YS+.34&&te<T){
-  float br=yn(vec2(g.x*2.,g.z*.5)+sd);vec3 w=mix(vec3(.45,.30,.23),vec3(.36,.25,.20),br)*(.8+.3*yn(g.xz*vec2(8.,20.)));w=mix(w,vec3(.7,.76,.83),smoothstep(0.,.05,g.z-(YG+YP+5.*YS+.16)));c=w*yLight(g,0.)*1.4;T=te;}
+ vec4 b=yBlock(o,d,23.5,-95.,95.,sd,px,false);if(b.w>0.&&b.w<T){c=b.rgb;T=b.w;}
+ // the wings of this house close the yard on both sides
+ {float g=d.x<0.?-1.:1.;yLamp.x*=g;yDark=(g<0.?one:two)?1.:0.;vec4 a=yBlock(vec3(o.y,o.x*g,o.z),vec3(d.y,d.x*g,d.z),g<0.?w.x:w.y,0.,17.1,sd+11.+g,px,true);yLamp.x*=g;yDark=0.;if(a.w>0.&&a.w<T){c=a.rgb;T=a.w;}}
  float haze=1.-exp(-T*.012);c=mix(c,vec3(.040,.040,.048),haze);
  // trees, from the far one to the near one
  float k;
- if(T>17.){k=yTree(o,d,17.,4.1,6.6,-1.,px);c=mix(c,vec3(.020,.019,.021)+vec3(.05,.03,.014),k*.95);}
+ if(T>(17.-o.y)/d.y){k=yTree(o,d,17.,4.1,6.6,-1.,px);c=mix(c,vec3(.020,.019,.021)+vec3(.05,.03,.014),k*.95);}
  float tl=(yLamp.y-o.y)/d.y;vec3 lp=o+d*tl;
  if(tl<T){float e=px*tl;c=mix(c,vec3(.05,.045,.04),(1.-smoothstep(.045,.045+e*2.,abs(lp.x-yLamp.x-.5)))*step(lp.z,yLamp.z+.12));c=mix(c,vec3(.05,.045,.04),yb(lp.x,yLamp.x-.1,yLamp.x+.5,e)*(1.-smoothstep(.03,.03+e*2.,abs(lp.z-yLamp.z-.12))));}
  float r=length(lp-yLamp);if(tl<T+1.){c+=vec3(1.,.62,.27)*(.022/(.012+r*r)+.10*exp(-r*1.15)+.030*exp(-r*.33));}
- if(T>11.){k=yTree(o,d,11.,-3.9,7.4,1.,px);c=mix(c,vec3(.017,.016,.018)+vec3(.035,.02,.009),k);}
- if(T>6.5){k=yTree(o,d,6.5,2.5,6.2,-1.,px);c=mix(c,vec3(.011,.012,.015),k*.98);}
+ if(T>(11.-o.y)/d.y){k=yTree(o,d,11.,-3.9,7.4,1.,px);c=mix(c,vec3(.017,.016,.018)+vec3(.035,.02,.009),k);}
+ if(T>(6.5-o.y)/d.y){k=yTree(o,d,6.5,2.5,6.2,-1.,px);c=mix(c,vec3(.011,.012,.015),k*.98);}
  // snow in the air
  for(int i=0;i<4;i++){float D=2.2+float(i)*3.1;if(D>T)break;vec3 p=o+d*(D-o.y)/d.y;vec2 q=vec2(p.x+.25*sin(uTime*.5+p.z*.7+float(i)*2.)-uTime*.16,p.z+uTime*(.62+.07*float(i)))*(2.9-.25*float(i)),i2=floor(q);
   float h=hash(i2+float(i)*17.);vec2 w=vec2(fract(h*37.),fract(h*71.))*.7+.15;float s=.009+.013*fract(h*13.),ee=px*D*2.9;c+=vec3(.42,.40,.40)*step(.52,h)*(1.-smoothstep(s,s+ee+.012,length(q-i2-w)))*(.35+.65/(1.+.05*dot(p-yLamp,p-yLamp)));}
@@ -1079,6 +1122,30 @@ void main(){
   n=hm<5?textureGrad(uHdNA,w,ux,uy):textureGrad(uHdNB,w,ux,uy);
 #endif
   base=a.rgb;rough=a.a;cav=n.z;bump=(n.xy*2.-1.)*hk.x;
+  if(fin==44){
+   // Cheap wallpaper of the eighties: pale stripes and small faded roses.
+   float e=length(ux)+length(uy)+.0004;vec2 q=vUv;float P=.118,sx=abs(fract(q.x/P)-.5)*P;
+   vec3 k=mix(vec3(.60,.545,.42),vec3(.545,.50,.395),smoothstep(P*.33-e,P*.33+e,sx));
+   k=mix(k,vec3(.43,.34,.23),.75*smoothstep(e,0.,abs(sx-P*.33)-.0011));k=mix(k,vec3(.47,.40,.28),.6*smoothstep(e,0.,abs(sx-P*.375)-.0006));
+   float cx=floor(q.x/P);vec2 g=vec2((fract(q.x/P)-.5)*P,(fract(q.y/.152+mod(cx,2.)*.5)-.5)*.152);
+   float an=atan(g.y+.006,g.x),r=length(g+vec2(0.,.006)),fl=smoothstep(e,-e,r-.0125*(.80+.20*cos(an*5.+1.)));
+   for(int i=0;i<3;i++){float a=float(i)*2.1+.6;vec2 c=g-vec2(cos(a)*.017,.014+sin(a)*.009),u=vec2(c.x*cos(a)+c.y*sin(a),c.y*cos(a)-c.x*sin(a));k=mix(k,vec3(.30,.33,.21),.8*smoothstep(e,-e,length(u*vec2(1.,2.3))-.0095));}
+   k=mix(k,vec3(.31,.33,.21),.75*smoothstep(e,-e,abs(g.x-.0035*sin(g.y*70.))-.0011)*step(.008,g.y)*step(g.y,.047));
+   k=mix(k,mix(vec3(.55,.29,.23),vec3(.40,.17,.14),smoothstep(.3,.7,fract(r*190.+an*.5))),.85*fl);
+   vec4 th=hdB(q*vec2(3.,5.),6.,ux*vec2(3.,5.),uy*vec2(3.,5.));base=k*(.86+.28*th.r);rough=.86;cav=1.;bump*=.12;
+  }else if(fin==45){
+   // Linoleum printed to look like parquet squares, rubbed pale along the way to the door.
+   vec2 q=vPos.xy/.205;float e=(length(px.xy)+length(py.xy))/.205+.002;vec2 c=floor(q),f=fract(q);bool t=mod(c.x+c.y,2.)>.5;vec2 u=t?f.yx:f;
+   float s=floor(u.x*5.),h=hash(c*3.1+s*1.7),gr=yn(vec2(u.x*46.+h*9.,u.y*3.+h*31.));
+   vec3 k=mix(vec3(.30,.175,.085),vec3(.43,.275,.145),h*.7+.3*gr);k*=.88+.2*gr;
+   float ln=abs(fract(u.x*5.+.5)-.5)/5.,ed=min(min(f.x,1.-f.x),min(f.y,1.-f.y));k*=1.-.42*smoothstep(.010+e,.004,ln);k*=1.-.55*smoothstep(.014+e,.006,ed);
+   vec4 n1=hdB(vPos.xy*.23+.31,0.,px.xy*.23,py.xy*.23),n2=hdB(vPos.xy*.9,0.,px.xy*.9,py.xy*.9);float wr=smoothstep(.40,.66,n1.r*.6+n2.g*.4);
+   base=mix(k,vec3(.40,.31,.215),wr*.52)*(.80+.34*n1.g);rough=mix(.34,.72,wr);cav=1.;bump=vec2(0.);
+  }else if(fin==46){
+   // A woven runner: strips of old clothes.
+   float y=vUv.y*46.,i=floor(y),h=hash(vec2(i,3.)),h2=hash(vec2(i,9.));vec3 k=h<.2?vec3(.36,.09,.07):h<.36?vec3(.12,.16,.22):h<.5?vec3(.42,.33,.16):h<.64?vec3(.14,.20,.13):h<.8?vec3(.46,.42,.35):vec3(.16,.12,.10);
+   k*=.72+.45*h2;float kn=yn(vec2(vUv.x*95.+h*40.,i*3.));base=k*(.62+.62*kn)*(.72+.42*sin((fract(y))*3.1416));rough=.95;
+  }
   if(hm==0||hm==4||hm==15||(hm==6&&abs(vNor.z)<.5&&vPos.z<1.49)){
    // Nothing here repeats: stains, faded strips and tears follow the wall itself.
    bool side=abs(vNor.x)>.5;float s=side?vPos.y:vPos.x,wall=side?floor(vPos.x+.5)*.371+.13:floor(vPos.y+.5)*.513+.47;vec2 sx=side?vec2(px.y,py.y):vec2(px.x,py.x);
@@ -1137,10 +1204,10 @@ void main(){
 #ifdef MIRROR
    E.z=-E.z;
 #endif
-   float lx=(vUv.x*2048.-1536.)/1004.*.78;vec3 D=normalize(vPos-E);vec2 mid=floor((vPos.xy-tg.xy*lx)*2.+.5);
+   float lx=(vUv.x*2048.-1536.)/1004.*.78;vec3 D=normalize(vPos-E),vw=floor(vCol*127.5+.5);
    vec3 oo=vec3(lx,0.,vPos.z),dd=vec3(dot(D,tg),max(.02,dot(D,n)),D.z);
    vec3 r=bounce(vPos.xy+Ng.xy*.4);float rim=max(smoothstep(.36,.39,abs(abs(lx)-.195)*2.),0.);
-   c=yard(oo,dd,mid.x*3.1+mid.y*17.3)*2.60*p;
+   c=yard(oo,dd,vec4(vw.xy*.25,floor(vw.z/4.),mod(vw.z,4.)))*2.60*p;
    // frost in the corners of the panes and the room faintly on the glass
    float fz=yn(vUv*vec2(150.,110.))*.6+yn(vUv*vec2(420.,300.))*.4,lo=smoothstep(.86,.55,vPos.z)*.55+smoothstep(.10,.0,abs(abs(lx)-.39))*.35+smoothstep(.07,0.,abs(lx))*.25;
    c=mix(c,c*.55+vec3(.10,.115,.13)*(.25+1.1*dot(r,vec3(.33))),smoothstep(.62,1.05,lo+fz*.62)*.8);
@@ -1834,11 +1901,11 @@ void main(){
   if(!world.vao)G.world();
   const cam=camera();G.blobs.length=0;
   // The creature first: its contact shadows are drawn together with the room.
-  let m=foe||departing||apparition,key=[P.x,P.y,eye];faces=[];
+  let m=foe||departing||apparition;if(m&&m.unseen)m=null;let key=[P.x,P.y,eye];faces=[];
   const reuse=!!m&&!!m.peer&&hide?.phase==='listen'&&G.peer===m&&G.slow&&!G.reused&&actor.count>0;G.reused=reuse;
   if(!reuse){
    const from=performance.now();
-   if(m&&lengthTo(m)<13&&los(P.x,P.y,m.x,m.y))neighbor(m,m===apparition);
+   if(m&&lengthTo(m)<13&&(m.peek||los(P.x,P.y,m.x,m.y)))neighbor(m,m===apparition);
    loadActor(faces);G.peer=m&&m.peer?m:null;G.slow=touchMode||performance.now()-from>6
   }
   faces=[];
@@ -1863,7 +1930,7 @@ void main(){
     sprite(cam,l.ix,l.iy,z,.137,[1,.45,.13],(172+26*Math.sin(t*3.1+l.id))/255,0,.24)
    }
   }
-  if(unlocked)sprite(cam,exitDoor.x,exitDoor.y,1.42,.8,[.32,1,.64],.5,0,.24);
+  if(unlocked)sprite(cam,exitDoor.x-exitDoor.d[0]*.1,exitDoor.y-exitDoor.d[1]*.1,.05,.95,[1,.68,.34],.62,0,.24),sprite(cam,exitDoor.x-exitDoor.d[0]*.16,exitDoor.y-exitDoor.d[1]*.16,.72,1.5,[1,.72,.4],.2+.05*Math.sin(t*2.4),0,.24);
   for(let i=0;i<170;i++){
    const x=(P.x/4|0)*4+((i*67)%179)/14-4+.089*Math.sin(t*.32+i),y=(P.y/4|0)*4+((i*107)%181)/14-4+.15*Math.cos(t*.17+i*.4),z=(i*.735+t*.025)%1.6,d=lengthTo({x,y});
    if(d<.55||d>7||map[idx(x,y)])continue;
@@ -2162,6 +2229,14 @@ function furniture(f){
  case 'radiator':
   coat=4;for(let i=-5;i<=5;i++)pad(i*.062,-.058,.087,.05,.106,.34,paint,.02);coat=0;
   for(let h of [.13,.39])box(0,-.054,h,.83,.043,.03,iron);box(.405,-.054,0,.027,.027,1.58,iron);break;
+ case 'coats':
+  box(0,-.015,1.09,.84,.03,.1,mahog,4);box(0,-.105,1.262,.88,.2,.02,mahog,4);
+  pad(-.26,-.09,.42,.25,.13,.7,[.21,.2,.19],.04);pad(.03,-.085,.5,.23,.12,.62,[.33,.24,.16],.04);pad(.31,-.075,.74,.17,.1,.38,[.52,.13,.09],.03);break;
+ case 'mirror':
+  box(0,-.115,.41,.74,.225,.11,mahog,4);feet(.72,.2,.41);pad(0,-.035,.52,.62,.07,.83,ivory,.03,.02);break;
+ case 'shoes':
+  box(0,-.135,.36,.83,.28,.05,mahog,4);for(let i of [-1,1])box(i*.385,-.135,0,.03,.26,.37,mahog,4);box(0,-.135,.2,.75,.24,.02,mahog,4);
+  for(let i=-2;i<3;i++)box(i*.14,-.16,.01+(i&1)*.21,.11,.17,.07,[[.13,.09,.065],[.24,.13,.075],[.42,.1,.075]][(i+2)%3]);break;
  case 'stool':feet(.295,.279,.29);box(0,-.15,.27,.302,.302,.047,mahog,4);break;
  case 'table':
   feet(.91,.45,.411);box(0,-.205,.44,.925,.427,.044,white,4);box(0,-.21,.482,.234,.45,.012,white,5);
@@ -2234,7 +2309,7 @@ function architecture(x,y,r){
    box(0,0,1.299,1,.15,.281,paint,2);box(0,0,1.26,1.028,.168,.091,mahog,4);box(0,0,0,1,.157,.012,mahog,4);
    continue
   }
-  let mat=r?[0,6,7,6,7,0][r.theme]:3;
+  let mat=r?[0,6,7,6,7,0,0][r.theme]:3;
   if(!r||r.theme===2){
    surface(pt(-.5,0,0),pt(.5,0,0),pt(-.5,0,.791),4,4,paint,mat);
    surface(pt(-.5,0,.79),pt(.5,0,.79),pt(-.5,0,1.58),4,4,white,2);box(0,-.011,.778,1,.022,.032,iron)
@@ -2253,7 +2328,7 @@ function realChunk(x,y,c,dec){
   for(const f of r.furniture)if(f.x===x&&f.y===y)realItem({...f,theme:r.theme});
   for(const l of r.lights)if(idx(l.ix,l.iy)===c){realLight(l);if(l.type==='chand')chunk.size=5}
   if(c===cell(exitDoor))place(model('exit',drawExit),exitDoor.x,exitDoor.y,exitDoor.d);
-  if(x===r.cx&&y===r.cy&&r.theme!==2&&r.theme!==4){place(model('rug',drawRug),x+.5,y+.5);chunk.size=Math.max(1.65,chunk.size)}
+  if(x===r.cx&&y===r.cy&&r.theme!==2&&r.theme!==4){if(r.theme===HALL)place(model('runner',drawRunner),x+.5,y+.5,east);else place(model('rug',drawRug),x+.5,y+.5,south);chunk.size=Math.max(1.65,chunk.size)}
   if(dec()<.07)place(model('sheet'+(x+y)%3,drawSheet),x+.45,y+.5)
  }
  RT=null;chunk.rv1=W.n;chunk.rFirst=RALL.n;RALL.add(W.cast,0);chunk.rCastN=W.cast.n;RALL.add(W.plain,0);chunk.rCount=RALL.n-chunk.rFirst
@@ -2272,10 +2347,9 @@ function buildWorld(){
   for(let l of r.lights)if(idx(l.ix,l.iy)===c){fixture(l);if(l.type==='chand')chunk.size=5}
   if(c===cell(exitDoor)){
    let e=exitDoor;at(e.x,e.y,e.d);
-   box(0,-.019,0,.866,.064,1.365,mahog,4);box(0,-.06,.012,.753,.036,1.277,white,4);
-   for(let i of [-1,1])for(let j of [0,1]){box(i*.17,-.082,.089+j*.543,.288,.022,j?.568:.454,mahog,4);box(i*.17,-.096,.112+j*.543,.247,.013,j?.514:.403,white,4)}
-   box(.293,-.131,.57,.053,.035,.144,brass);box(.239,-.15,.66,.152,.048,.028,brass);
-   box(0,-.076,1.38,.29,.071,.081,[.48,1,.74],-1,{sign:true})
+   box(0,-.019,0,.9,.05,1.365,ivory);box(0,-.05,.02,.78,.05,1.28,[.2,.10,.07]);for(let i=-2;i<=2;i++)for(let j=0;j<6;j++)box(i*.15+(j%2)*.075-.037,-.08,.12+j*.2,.016,.01,.016,brass);
+   box(.325,-.09,.57,.045,.02,.16,iron);box(.27,-.12,.66,.12,.03,.02,iron);box(0,-.078,.975,.02,.012,.02,iron);box(0,-.08,.005,.75,.02,.016,[1,.70,.36],-1,{sign:true});
+   box(.64,-.02,.9,.085,.05,.21,ivory);box(-.66,-.045,.9,.15,.085,.25,iron)
   }
   if(x===r.cx&&y===r.cy&&r.theme!==2&&r.theme!==4){
    surface([x-.57,y-.35,.006],[x+1.58,y-.35,.006],[x-.57,y+1.35,.006],8,7,[.93,.86,.74],5);chunk.size=Math.max(1.65,chunk.size)
@@ -2343,7 +2417,7 @@ function realAo(X,Y,Z,n){
  if(Math.abs(n[2])>.6)a=.5+.5*clamp(Math.pow(edge*1.9,.6));else a=.5+.5*clamp(Math.pow(Math.max(0,Math.min(Z,1.58-Z))*2.6,.6));
  if(r&&Z<.012)for(const f of r.furniture){
   if(f.dep<.2)continue;const dx=X-f.x-.5,dy=Y-f.y-.5,o=-(dx*f.d[0]+dy*f.d[1])+.5,s=Math.abs(dx*f.d[1]-dy*f.d[0]);
-  const w={sofa:.48,book:.42,cabinet:.41,plant:.13,stool:.15,bed:.47,fridge:.24,table:.44}[f.item]||.27,q=Math.hypot(Math.max(0,s-w),Math.max(0,o-f.dep));
+  const w={sofa:.48,book:.42,cabinet:.41,plant:.13,stool:.15,bed:.47,fridge:.24,table:.44,coats:.38,mirror:.36,shoes:.4}[f.item]||.27,q=Math.hypot(Math.max(0,s-w),Math.max(0,o-f.dep));
   a*=1-.6*clamp(1-q*5.5)
  }
  return a
@@ -2548,6 +2622,13 @@ function drawFurniture(item,theme,R){
   break}
  case 'cabinet':{
   const W=.82,D=.33,H=1.26;
+  if(theme===HALL){
+   for(const i of [-1,1])for(const j of [-.05,-.29])wire([[i*.33,j,.09],[i*.36,j+(j<-.1?-.012:.008),0]],t=>.017-.007*t,RM.wood,DARKW,10);
+   bx(0,-.004-D/2,.08,W,D,H-.03,RM.wood,OAKD,{r:.003,grain:2});bx(0,-.006-D/2,H+.03,W+.012,D+.012,.018,RM.wood,OAK,{r:.003});
+   for(const s of [-1,1]){bx(s*.2035,-D-.008,.092,.401,.014,H-.068,RM.wood,OAK,{r:.0025,grain:2,scale:.62});
+    knobAt(s*.032,-D-.016,.69,.012,RM.metal,CHROME)}
+   facing(.032,-D-.015,.615,()=>{lathe(0,0,[[.011,0],[.01,.003],[0,.003]],RM.metal,STEEL,{n:14});cub(0,-.002,.003,.004,.012,.012,RM.metal,STEEL);wire(curve(14,t=>[.0085*Math.cos(t*TAU),-.0+.0085*Math.sin(t*TAU),.022]),.0017,RM.metal,STEEL,5)})
+  }else{
   for(const i of [-1,1])for(const j of [-.05,-.29])lathe(i*.36,j,[[.012,0],[.02,.03],[.022,.055]],RM.wood,DARKW,{n:12});
   for(const s of [-1,1])bx(s*(W/2-.011),-.004-D/2,.05,.022,D,H-.05,RM.wood,WALNUT);
   bx(0,-.004-D/2,.05,W-.04,D-.01,.03,RM.wood,DARKW);bx(0,-.004-D/2,H-.03,W-.04,D-.004,.03,RM.wood,WALNUT);bx(0,-.02,.07,W-.04,.02,H-.09,RM.wood,DARKW);
@@ -2561,6 +2642,7 @@ function drawFurniture(item,theme,R){
    within((a,b,q)=>[s*.031+a,-D-.014-q,b+.68],()=>{grid(8,14,(u,v)=>{const y=(v-.5)*.095,w=.0105*(1+.3*Math.cos(v*TAU*2))*(1-Math.pow(Math.abs(v-.5)*2,6)*.6);return [(u-.5)*2*w,y,.0022*Math.sin(u*PI)+.0005]},RM.metal,BRASS);
     if(s>0){lathe(0,-.012,[[.0035,.001],[.0035,.022],[.006,.024],[0,.026]],RM.metal,STEEL,{n:8});wire(curve(16,t=>[.0085*Math.cos(t*TAU),-.012+.0085*Math.sin(t*TAU)-.001,.031]),.0018,RM.metal,STEEL,5)}
     else wire(curve(10,t=>[0,.022-.044*t,.003+.017*Math.sin(t*PI)]),.0032,RM.metal,BRASS,7)})
+  }
   }
   // suitcase and hat box on top
   soft(-.1,-.19,H+.038+.087,.5,.25,.172,RM.plain,[.36,.2,.105],{r:.024,n:6,wr:.0025,fr:8});
@@ -2650,7 +2732,7 @@ function drawFloorLamp(){
  wire(curve(46,t=>[.13*(1-t)+.27*t+.075*Math.sin(t*5.6),mix(-.02,.215,Math.pow(t,1.5))-.045*Math.sin(t*PI),t>.84?.006+Math.pow((t-.84)/.16,1.35)*.2:.006]),.0042,RM.plain,[.115,.09,.075],7);
  within((a,b,c)=>[.27+a,.224-c,.215+b],()=>{lathe(0,0,[[.042,0],[.042,.008],[.036,.017],[.026,.02],[0,.02]],RM.plain,[.72,.66,.53],{n:28});lathe(0,0,[[.017,.018],[.017,.034],[.012,.04],[0,.041]],RM.plain,[.13,.1,.085],{n:16})});
 }
-const WHITE_E=[.86,.85,.78],CHROME=[.72,.73,.72],DARK=[.13,.1,.08],GLASS=[.42,.47,.45],OLDBRASS=[.42,.31,.15];
+const WHITE_E=[.86,.85,.78],CHROME=[.72,.73,.72],DARK=[.13,.1,.08],GLASS=[.42,.47,.45],OLDBRASS=[.42,.31,.15],OAK=[1.04,1.10,.98],OAKD=[.80,.80,.68];
 // Round thing on a front face: x across, z up, axis towards the room.
 const facing=(x,y,z,draw)=>within((a,b,c)=>[x+a,y-c,z+b],draw);
 function knobAt(x,y,z,r=.012,mat=RM.metal,col=BRASS){facing(x,y,z,()=>lathe(0,0,[[r*.7,0],[r*.4,r*.4],[r*.4,r*.8],[r*.9,r*1.2],[r,r*1.7],[r*.7,r*2.1],[0,r*2.3]],mat,col,{n:14}))}
@@ -2670,6 +2752,71 @@ function tap(x,y,z){
  for(const s of [-1,1]){wire([[x,y,z+.05],[x+s*.05,y,z+.052]],.0075,RM.metal,CHROME,8);within((a,b,c)=>[x+s*(.05+c),y+a,z+.052+b],()=>lathe(0,0,[[.008,0],[.008,.008],[.017,.012],[.018,.022],[.013,.026],[0,.027]],RM.enamel,s<0?[.5,.2,.17]:[.22,.33,.46],{n:12}))}
 }
 const drawMore={
+ // Лакированная ДСП: the furniture everybody had.
+ coats(){
+  for(let i=-2;i<=2;i++)bx(i*.17,-.008,.60,.163,.014,.68,RM.wood,OAK,{r:.002,grain:2,scale:.7});
+  for(const z of [.64,1.2])bx(0,-.02,z,.85,.012,.035,RM.wood,OAKD,{r:.002});
+  bx(0,-.115,1.285,.86,.215,.016,RM.wood,OAK,{r:.002});for(const s of [-1,1])bx(s*.405,-.09,1.19,.014,.16,.095,RM.wood,OAKD,{r:.003});
+  for(let i=-2;i<=2;i++){wire(curve(9,t=>[i*.165,-.026-.052*Math.sin(t*PI*.75),1.128-.028*Math.sin(t*PI)+.022*t]),.0042,RM.metal,CHROME,8);knobAt(i*.165,-.06,1.15,.006,RM.plain,[.1,.09,.08]);cub(i*.165,-.0275,1.12,.018,.004,.05,RM.metal,CHROME)}
+  const coat=(C,w,top,hem,D,col,sd,puff=0,zip=0)=>{
+   grid(36,puff?44:26,(u,v)=>{const a=PI*(1-u),z=mix(top,hem,v),sh=smooth01(v*7+.16),k=sh*(1+.16*v),f=folds(u*7+sd,v*1.3+sd,sd),g=puff?-.017*Math.pow(Math.abs(Math.sin(v*PI*puff)),.5)*sh:Math.sin(u*PI*7+sd)*.009*v;
+    return [C+Math.cos(a)*w*k,-.028-Math.pow(Math.sin(a),.7)*(D*(.55+.45*sh)+.05*f*v+(puff?-g:g)),z+.012*Math.cos(a*2)*(1-v)]},puff?RM.plain:RM.cloth,col,{uv:(u,v)=>[u*w*4,v*(top-hem)*1.8]});
+   for(const s of [-1,1])wire(curve(puff?26:14,t=>[C+s*(w*.80+.045*Math.sin(t*PI*.55)),-.03-D*.5-.02*t,top-.035-t*(top-hem)*.70]),t=>.036-.007*t+(puff?.008*Math.abs(Math.sin(t*PI*puff*.7)):.003*Math.sin(t*19+sd)),puff?RM.plain:RM.cloth,col.map(c=>c*.93),12,3);
+   wire(curve(16,t=>[C+Math.cos(PI*(1-t))*w*.42,-.03-D*.72*Math.sin(t*PI),top-.02-.035*Math.sin(t*PI)]),t=>(puff?.027:.021)+.006*Math.sin(t*PI),puff?RM.plain:RM.cloth,col.map(c=>c*.8),9,3);
+   if(zip)wire(curve(18,t=>[C+.004,-.034-D*1.13-.004*Math.sin(t*PI*puff),mix(top-.09,hem+.03,t)]),.0035,RM.metal,STEEL,5);
+   else for(let i=0;i<4;i++)facing(C+.018,-.036-D*1.02-.004*i,mix(top-.14,hem+.16,i/3),()=>lathe(0,0,[[.0085,0],[.008,.004],[0,.004]],RM.plain,[.07,.055,.045],{n:10}))
+  };
+  coat(-.265,.125,1.13,.42,.085,[.21,.2,.19],1);coat(.03,.12,1.13,.62,.082,[.085,.115,.19],5,7,1);
+  // a child's coat that nobody has worn for twenty years
+  coat(.31,.082,1.12,.74,.058,[.52,.13,.09],9);
+  // a fur hat with ear flaps, a knitted cap, a carrier bag folded on the shelf
+  soft(-.22,-.12,1.352,.2,.17,.1,RM.cloth,[.17,.12,.085],{r:.045,puff:[.006,.006,.012],wr:.012,fr:34,n:8,seed:3});soft(-.22,-.205,1.362,.17,.035,.085,RM.cloth,[.12,.085,.06],{r:.017,wr:.012,fr:36,n:6,seed:5});
+  lathe(.03,-.12,[[0,1.301],[.075,1.301],[.081,1.31],[.081,1.332],[.075,1.336],[.072,1.36],[.052,1.392],[.02,1.408],[0,1.41]],RM.linen,[.20,.27,.36],{n:30});lathe(.03,-.12,[[.0,1.402],[.016,1.408],[.02,1.42],[.014,1.433],[0,1.438]],RM.linen,[.5,.5,.48],{n:12});
+  soft(.27,-.11,1.325,.22,.15,.045,RM.plain,[.55,.56,.55],{r:.02,puff:[0,0,.012],wr:.016,fr:19,n:8,seed:12})
+ },
+ // The mirror is covered, as they do in a house where somebody has died.
+ mirror(){
+  bx(0,-.115,.505,.74,.225,.016,RM.wood,OAK,{r:.002});bx(0,-.112,.27,.72,.205,.235,RM.wood,OAK,{r:.002,grain:0});
+  for(const s of [-1,1]){bx(s*.1785,-.2165,.283,.349,.012,.21,RM.wood,OAKD.map(c=>c*1.1),{r:.002,grain:0});knobAt(s*.04,-.223,.39,.0085,RM.plain,[.1,.085,.07])}
+  for(const i of [-1,1])for(const j of [-.04,-.185])wire([[i*.29,j,.275],[i*.325,j+(j<-.1?-.02:.012),.0]],t=>.0155-.0065*t,RM.wood,DARKW,10);
+  bx(0,-.016,.56,.56,.03,.78,RM.wood,OAKD,{r:.004});
+  const top=1.352,bot=.527;
+  grid(66,60,(u,v)=>{const s=(u-.5)*2,a=Math.abs(s),e=folds(u*3.1+2,v*1.1,4);
+   if(v<.05){const t=v/.05;return [s*.31,-.006-.046*t,top+.005*Math.sin(t*PI)+.003*e-.012*a**6]}
+   const t=(v-.05)/.95,k=smooth01(t*1.25+.06),side=smooth01((a-.80)/.2),wide=.31+.05*k+.012*t*Math.sin(v*5+s*3);
+   // folds hang from the two upper corners of the frame, the glass is felt as a flat place in the middle
+   const pull=Math.sin((a*1.15+t*.62)*19+e*3)*.0075*(1-t)*smooth01(t*9)*smooth01(a*1.7-.35);
+   const fold=k*(.0135*Math.sin(s*13+1.5*Math.sin(t*3+s*4)+e*3)+.0085*Math.sin(s*29+t*4+2*e)+.03*e);
+   const edge=.011*Math.exp(-sq((a-.86)/.05))*(1-.55*t),swag=.016*Math.exp(-sq((t-.18-.25*s*s)/.05))*(1-.5*a);
+   const low=smooth01((t-.92)/.08);
+   return [s*wide,Math.min(-.043,-.056-fold-pull-edge-swag-.045*low*(.7+.5*Math.sin(s*11+1)))+.022*side*(1-low),mix(top-.02*a**6,bot+.006*Math.abs(e),Math.pow(t,.97))]},RM.plain,[.70,.68,.62],{uv:(u,v)=>[u*1.7,v*2.1],tone:(u,v)=>1+.22*folds(u*5,v*6,9)-.12*smooth01((v-.8)*4)});
+  // the telephone: nobody has rung it for years
+  const X=.215,Y=-.175,C=[.36,.055,.04];
+  soft(X,Y,.549,.135,.098,.052,RM.plain,C,{r:.016,n:7,shape:q=>{const k=1-.22*smooth01((q[2]+.026)/.052);q[0]*=k;q[1]*=k;return q}});
+  within((a,b,c)=>[X+a,Y-.018+b*.94,.5755+c-b*.12],()=>{lathe(0,0,[[.033,0],[.034,.005],[.03,.008],[0,.008]],RM.plain,[.62,.6,.54],{n:26});for(let i=0;i<10;i++){const a=.5+i*.5;lathe(.0235*Math.cos(a),.0235*Math.sin(a),[[.0045,.0083],[.004,.0088],[0,.0088]],RM.plain,[.07,.06,.055],{n:8})}lathe(0,0,[[.011,.008],[.01,.0105],[0,.0105]],RM.metal,CHROME,{n:14})});
+  for(const s of [-1,1])bx(X+s*.036,Y+.028,.572,.016,.02,.022,RM.plain,C,{r:.004});
+  wire(curve(16,t=>[X+(t-.5)*.17,Y+.028,.604+.012*Math.sin(t*PI)]),t=>.0085+.0095*Math.pow(Math.abs(t-.5)*2,5),RM.plain,C,10);
+  wire(curve(46,t=>[X-.085-.03*Math.sin(t*PI)+.0055*Math.cos(t*95),Y+.02-.05*t+.0055*Math.sin(t*95),.598-.068*Math.sin(t*PI*.5)]),.0017,RM.plain,[.1,.09,.08],4);
+  // keys and a payment slip
+  within((a,b,c)=>[-.2+a*.93-b*.36,-.165+a*.36+b*.93,c],()=>{cub(0,0,.5225,.14,.075,.0015,RM.plain,[.78,.74,.64])});
+  wire(curve(16,t=>[-.06+.015*Math.cos(t*TAU),-.18+.015*Math.sin(t*TAU),.5245]),.002,RM.metal,STEEL,5);cub(-.085,-.172,.522,.042,.007,.003,RM.metal,STEEL);cub(-.05,-.205,.522,.007,.042,.003,RM.metal,BRASS)
+ },
+ shoes(){
+  for(const s of [-1,1])bx(s*.385,-.135,0,.016,.26,.4,RM.wood,OAK,{r:.002});
+  bx(0,-.135,.395,.8,.28,.016,RM.wood,OAK,{r:.002});for(const z of [.05,.215])for(const y of [-.06,-.135,-.21])wire([[-.38,y,z+.007],[.38,y,z+.007]],.006,RM.metal,CHROME,7);
+  const shoe=(x,z,L,col,boot,sd)=>{
+   soft(x,-.15,z+.029,.066,L,.05,RM.plain,col,{r:.024,n:6,seed:sd,wr:.002,shape:q=>{const t=q[1]/L+.5;q[0]*=.82+.22*Math.sin(Math.min(1,t*1.1)*PI);if(q[2]>0)q[2]+=.026*smooth01((t-.35)*3);return q}});
+   soft(x,-.15,z+.004,.068,L+.006,.009,RM.plain,[.05,.045,.04],{r:.004,n:3});
+   const h=boot||.034,y=-.15+L*.24;lathe(x,y,[[.03,z+.045],[.031,z+.045+h],[.034,z+.05+h],[.028,z+.052+h],[.025,z+.045+h],[.024,z+.05]],RM.plain,col.map(c=>c*.9),{n:16,wave:t=>1+.12*Math.cos(2*t)})
+  };
+  for(const [x,z,L,c,b] of [[-.27,.064,.17,[.13,.09,.065],.075],[-.07,.064,.165,[.24,.13,.075]],[.2,.064,.105,[.42,.1,.075]],[-.2,.229,.165,[.09,.085,.085]],[.08,.229,.15,[.3,.22,.16]]])for(const s of [-1,1])shoe(x+s*.039,z,L,c,b||0,x*9+s);
+  // checked slippers in front, a sports bag on top, an umbrella in the corner
+  for(const s of [-1,1])within((a,b,c)=>[-.02+s*.052+a*Math.cos(s*.12)-b*Math.sin(s*.12),-.36+a*Math.sin(s*.12)+b*Math.cos(s*.12),c],()=>{soft(0,0,.008,.068,.17,.014,RM.plain,[.1,.08,.07],{r:.006,n:4});
+   grid(14,12,(u,v)=>{const a=PI*u;return [Math.cos(a)*.034,.0+.0-.085+v*.095,.012+Math.sin(a)*(.036+.008*v)*(.35+.65*Math.sin(Math.min(1,v*1.5+.1)*PI*.5))]},RM.linen,[.34,.1,.09],{uv:(u,v)=>[u*.5,v*.5]})});
+  soft(-.06,-.135,.488,.5,.2,.15,RM.cloth,[.12,.15,.23],{r:.05,puff:[0,.012,.018],wr:.012,fr:9,n:9,seed:6});for(const s of [-1,1])wire(curve(18,t=>[-.06+(t-.5)*.24,-.135+s*.06,.55+.075*Math.sin(t*PI)]),.0075,RM.linen,[.5,.48,.43],7);
+  wire(curve(10,t=>[.43,-.075+.03*t,.02+.6*t]),t=>t<.12?.004+.05*t:t<.7?.014+.012*Math.sin((t-.1)*4):.0075,RM.linen,[.09,.1,.13],10);
+  wire(curve(14,t=>[.43,-.045-.03*(1-Math.cos(t*PI)),.62+.04*Math.sin(t*PI)]),.0085,RM.plain,[.09,.07,.06],9)
+ },
  bed(){
   const ST=[.78,.75,.67];
   bx(0,-.028,.02,.98,.04,.6,RM.wood,WALNUT,{r:.008,grain:0});frameOf(0,.45,.86,.27,-.047,[[0,0],[0,.006],[.008,.01],[.018,.007],[.024,.001]],RM.wood,WALNUT);
@@ -2728,9 +2875,16 @@ const drawMore={
    basin(0,-.198,.537,.535,.395,.1,RM.enamel,WHITE_E);tap(0,-.045,.538);
    soft(.19,-.31,.55,.06,.04,.018,RM.plain,[.7,.52,.42],{r:.008,n:3});
    lathe(-.2,-.06,[[0,.538],[.024,.538],[.027,.6],[.025,.6],[.022,.545],[0,.544]],RM.enamel,[.4,.52,.55],{n:20});for(const s of [-1,1]){wire([[-.2,-.06,.545],[-.2+s*.024,-.055+s*.01,.66]],.0028,RM.plain,s<0?[.6,.25,.2]:[.3,.45,.55],6);cub(-.2+s*.026,-.055+s*.011,.655,.008,.008,.022,RM.linen,[.85,.83,.76])}
-   // clouded mirror
+   // the mirror is covered here too
    frameOf(0,1.0,.4,.52,-.004,[[0,0],[0,.014],[.005,.019],[.016,.016],[.022,.008],[.024,.004]],RM.wood,DARKW);
-   grid(8,8,(u,v)=>[(u-.5)*.36,-.0075,1.0+(.5-v)*.48],RM.plain,[.30,.35,.36],{uv:(u,v)=>[u*.3,v*.4],tone:(u,v)=>.55+.9*Math.exp(-sq((u+v*.8-.75)/.16))+.5*Math.exp(-sq((u+v*.8-1.2)/.07))});
+   {const top=1.279,bot=.692;
+   grid(54,46,(u,v)=>{const q=(u-.5)*2,a=Math.abs(q),e=folds(u*2.6+5,v*1.2+1,7);
+    if(v<.06){const t=v/.06;return [q*.222,-.004-.036*t,top+.004*Math.sin(t*PI)-.007*a**6]}
+    const t=(v-.06)/.94,k=smooth01(t*1.4+.05),side=smooth01((a-.82)/.18);
+    const pull=Math.sin((a*1.05+t*.7)*17+e*3)*.0055*(1-t)*smooth01(t*9)*smooth01(a*1.7-.3);
+    const fold=k*(.008*Math.sin(q*9+1.2*Math.sin(t*3+q*3)+e*3)+.005*Math.sin(q*21+t*3+2*e)+.018*e);
+    const edge=.009*Math.exp(-sq((a-.88)/.05))*(1-.6*t),swag=.011*Math.exp(-sq((t-.2-.22*q*q)/.05))*(1-.5*a);
+    return [q*(.222+.016*k+.008*t*Math.sin(v*5+q*2)),Math.min(-.034,-.041-fold-pull-edge-swag)+.02*side,mix(top-.012*a**6,bot+.034*q+.014*Math.sin(q*4+1)+.008*e,Math.pow(t,.97))]},RM.plain,[.66,.64,.58],{uv:(u,v)=>[u*1.1,v*1.5],tone:(u,v)=>1+.2*folds(u*4,v*5,3)-.16*smooth01((v-.72)*3.2)})}
    // towel on a hook
    knobAt(.36,-.004,1.02,.014,RM.metal,CHROME);
    grid(22,18,(u,v)=>{const w=.045+.075*Math.sqrt(v);return [.36+(u-.5)*2*w,-.03-.014*Math.sin(u*TAU*2.5+v)*Math.min(1,v*2+.2),1.02-v*.46+.03*Math.abs(u-.5)*(1-v)]},RM.linen,[.62,.68,.66],{uv:(u,v)=>[u*.6,v*1.1]})
@@ -2771,8 +2925,9 @@ const drawMore={
 };
 function realItem(f){
  const v=f.item==='book'?(f.x+f.y)%2:0,t=f.theme;
- const m=model(f.item+(drawMore[f.item]||f.item==='radiator'?t===2||t===4?t:0:0)+v,R=>drawMore[f.item]?drawMore[f.item](t):drawFurniture(f.item,t,R));
- place(m,f.x+.5+f.d[0]*.5,f.y+.5+f.d[1]*.5,f.d)
+ const m=model(f.item+(f.item==='cabinet'&&t===HALL?t:drawMore[f.item]||f.item==='radiator'?t===2||t===4?t:0:0)+v,R=>drawMore[f.item]?drawMore[f.item](t):drawFurniture(f.item,t,R));
+ const v0=RW.n;place(m,f.x+.5+f.d[0]*.5,f.y+.5+f.d[1]*.5,f.d);
+ if(f.look)for(let i=v0,B=RW.B;i<RW.n;i++){const b=i*40;if(B[b+31]===41){B[b+24]=f.look.l*4;B[b+25]=f.look.r*4;B[b+26]=((levelSeed+f.look.side*7)&63)*4+f.look.real}}
 }
 // ---- lamps
 function lampBase(kind){
@@ -2823,6 +2978,12 @@ const drawLamp={
   for(let i=0;i<9;i++)lathe(.0,-.045,[[0,.93-i*.0088],[.0026,.9275-i*.0088],[.0026,.925-i*.0088],[0,.9225-i*.0088]],RM.metal,BRASS,{n:6});wire([[0,-.02,.957],[0,-.045,.932]],.002,RM.metal,BRASS,5);
   lathe(0,-.045,[[0,.826],[.006,.828],[.0082,.837],[.0065,.846],[.003,.854],[0,.855]],RM.plain,[.92,.42,.11],{n:12,em:{indicator:true}});realCast=true
  },
+ plafon(){
+  lathe(0,0,[[.165,1.58],[.165,1.566],[.158,1.56],[.15,1.56]],RM.metal,CHROME,{n:44});
+  realCast=false;lathe(0,0,[[.152,1.565],[.158,1.548],[.156,1.526],[.142,1.502],[.115,1.482],[.075,1.468],[.03,1.462],[0,1.461]],RM.plain,[1,.86,.64],{n:44,em:SELF});realCast=true;
+  lathe(0,0,[[.009,1.462],[.009,1.455],[.005,1.449],[0,1.448]],RM.metal,CHROME,{n:12});for(let i=0;i<3;i++){const a=.4+i*TAU/3;bx(.158*Math.cos(a),.158*Math.sin(a),1.548,.012,.012,.02,RM.metal,CHROME,{r:.003})}
+ },
+ plafonSwitch(){bx(0,.043,.77,.1,.024,.12,RM.plain,[.78,.75,.66],{r:.007});bx(0,.028,.787,.052,.014,.075,RM.plain,[.86,.83,.74],{r:.005});pilotAt(0,.031,.872)},
  chandSwitch(){
   bx(0,.043,.77,.115,.024,.14,RM.plain,[.72,.66,.53],{r:.007});bx(0,.028,.79,.045,.014,.05,RM.plain,[.84,.79,.67],{r:.005});pilotAt(0,.031,.878);
   for(const q of [0,PI])wire(curve(26,t=>[.0036*Math.cos(t*40+q),.043+.0036*Math.sin(t*40+q),mix(.908,1.455,t)]),.0033,RM.linen,[.42,.35,.24],5,4)
@@ -2837,7 +2998,7 @@ const drawLamp={
 function realLight(l){
  const em=l.id+1;
  if(l.type==='floor')place(model('floor',drawFloorLamp),l.ix,l.iy,l.d,em);
- else if(l.type==='chand'){place(model('chandSwitch',drawLamp.chandSwitch),l.ix,l.iy,l.d,em);place(model('chand',drawLamp.chand),l.x,l.y,south,em)}
+ else if(l.type==='chand'){const k=rooms[l.room].theme===HALL?'plafon':'chand';place(model(k+'Switch',drawLamp[k+'Switch']),l.ix,l.iy,l.d,em);place(model(k,drawLamp[k]),l.x,l.y,south,em)}
  else place(model(l.type,drawLamp[l.type]),l.ix,l.iy,l.d,em)
 }
 // ---- walls, doors, floors
@@ -2847,6 +3008,8 @@ const skirtRun=(mat,col)=>{mould([[0,0],[.017,0],[.0175,.05],[.0155,.062],[.011,
 const drawWall={
  dry(){skirtRun(RM.wood,WALNUT);corniceRun();wireRun()},
  hall(){skirtRun(RM.oil,[.55,.5,.42]);corniceRun();wireRun();mould([[0,0],[.004,0],[.006,.006],[.004,.016],[0,.017]],(a,b,t)=>[t,-a,.782+b],-.5,.5,RM.plain,[.2,.15,.11])},
+ kitchenWindow(){corniceRun();for(const s of [-1,1])mould([[0,0],[.007,.002],[.009,.009],[.006,.017],[0,.02]],(a,b,t)=>[t,-a,.789+b],s<0?-.5:.44,s<0?-.44:.5,RM.enamel,[.5,.6,.56])},
+ entry(){mould([[0,0],[.013,0],[.0135,.04],[.009,.05],[0,.052]],(a,b,t)=>[t,-a,b],-.5,.5,RM.wood,[.78,.72,.66]);mould([[0,0],[.004,.002],[.012,.012],[.026,.026],[.03,.04]],(a,b,t)=>[t,-a,1.54+b],-.5,.5,RM.plaster,[1,.98,.93],{scale:.7})},
  kitchen(){corniceRun();mould([[0,0],[.007,.002],[.009,.009],[.006,.017],[0,.02]],(a,b,t)=>[t,-a,.789+b],-.5,.5,RM.enamel,[.5,.6,.56])},
  bath(){corniceRun();mould([[0,0],[.007,.002],[.009,.009],[.006,.017],[0,.02]],(a,b,t)=>[t,-a,1.184+b],-.5,.5,RM.enamel,[.42,.54,.58]);wire(curve(2,t=>[t-.5,-.03,.05]),.013,RM.enamel,[.66,.7,.64],8)},
  switch(){facing(.375,0,.8,()=>{lathe(0,0,[[.043,0],[.044,.007],[.038,.019],[.027,.024],[0,.025]],RM.plain,[.7,.63,.5],{n:30});within((u,v,c)=>[u,v*.94-c*.34,v*.34+c*.94],()=>bx(0,.004,.018,.012,.021,.02,RM.plain,[.62,.54,.41],{r:.004}))});
@@ -2868,18 +3031,33 @@ function drawDoorway(mat,col){
  for(const f of [-1,1])mould([[0,0],[0,.02],[.006,.026],[.022,.026],[.028,.019],[.052,.021],[.06,.03],[.066,.04],[.078,.043],[.086,.043],[.088,0]],(a,b,t)=>[t,f*(.079+b),1.302+a],-.53,.53,mat,col);
  bx(0,0,0,.88,.17,.014,RM.wood,DARKW,{r:.006});for(const z of [.24,1.08])lathe(-.434,.05,[[.0065,z],[.0065,z+.07],[.004,z+.075],[0,z+.077]],RM.metal,BRASS,{n:10})
 }
-// The way out: an old entrance door, quilted with leatherette.
+// The way out: the padded front door of an ordinary flat, a doorphone on one side and the fuse box on the other.
 function drawExit(){
- for(const s of [-1,1]){bx(s*.43,-.03,0,.08,.07,1.34,RM.wood,WALNUT,{r:.005});mould([[0,0],[0,.01],[.008,.018],[.03,.02],[.05,.016],[.06,.005],[.06,0]],(a,b,t)=>[s*(.41+a),-.065-b,t],0,1.34,RM.wood,WALNUT)}
- bx(0,-.03,1.3,.94,.07,.07,RM.wood,WALNUT,{r:.005});bx(0,-.05,0,.8,.09,.016,RM.wood,DARKW,{r:.005});
- const L=[.2,.105,.07],P=.128,Q=.142;
- grid(48,72,(u,v)=>{const x=(u-.5)*.775,z=.018+v*1.282,a=x/P,b=(z-.66)/Q,p=a+b,q=a-b,f=t=>Math.abs(t-Math.round(t)),e=Math.min(1,Math.min(u,1-u)*22,Math.min(v,1-v)*36),m=Math.min(f(p),f(q)),n=Math.hypot(f(p),f(q));
+ const CW=[.80,.77,.68];
+ for(const s of [-1,1]){bx(s*.418,-.03,0,.05,.07,1.33,RM.enamel,CW,{r:.004});mould([[0,0],[0,.012],[.004,.016],[.06,.016],[.066,.012],[.066,0]],(a,b,t)=>[s*(.418+a),-.012-b,t],0,1.374,RM.enamel,CW)}
+ bx(0,-.03,1.3,.886,.07,.036,RM.enamel,CW,{r:.004});mould([[0,0],[0,.012],[.004,.016],[.06,.016],[.066,.012],[.066,0]],(a,b,t)=>[t,-.012-b,1.31+a],-.484,.484,RM.enamel,CW);bx(0,-.05,0,.8,.09,.014,RM.wood,DARKW,{r:.005});
+ // light from the stairs under the door
+ realCast=false;grid(1,1,(u,v)=>[(u-.5)*.75,-.052,.0145+v*.0075],RM.plain,[.62,.42,.2],{em:{sign:true}});for(const s of [-1,1])grid(1,1,(u,v)=>[s*(.3865+.006*(u-.5)),-.0505,.03+v*1.262],RM.plain,[.62,.42,.2],{em:{sign:true}});grid(1,1,(u,v)=>[(u-.5)*.77,-.0505,1.2945+v*.006],RM.plain,[.62,.42,.2],{em:{sign:true}});realCast=true;
+ const L=[.185,.098,.068],P=.142,Q=.158;
+ grid(48,72,(u,v)=>{const x=(u-.5)*.78,z=.024+v*1.272,a=x/P,b=(z-.66)/Q,p=a+b,q=a-b,f=t=>Math.abs(t-Math.round(t)),e=Math.min(1,Math.min(u,1-u)*22,Math.min(v,1-v)*36),m=Math.min(f(p),f(q)),n=Math.hypot(f(p),f(q));
   return [x,-.045-.03*Math.sqrt(e)*(1-.42*Math.exp(-m*13))*(1-.5*Math.exp(-n*n*60)),z]},RM.plain,L,{uv:(u,v)=>[u*1.4,v*2.3]});
  for(let i=-6;i<=6;i++)for(let j=-10;j<=10;j++){if((i+j)&1)continue;const x=i*P/2,z=.66+j*Q/2;if(Math.abs(x)>.36||z<.05||z>1.27)continue;facing(x,-.052,z,()=>lathe(0,0,[[.0085,0],[.007,.005],[0,.007]],RM.metal,BRASS,{n:8}))}
- bx(.3,-.078,.6,.05,.014,.17,RM.metal,BRASS,{r:.006});knobAt(.3,-.088,.715,.012);wire([[.3,-.085,.66],[.3,-.13,.66],[.29,-.135,.66],[.2,-.135,.655]],.0085,RM.metal,BRASS,9);cub(.3,-.086,.618,.006,.003,.018,RM.plain,[.03,.02,.02]);
- facing(0,-.07,.98,()=>lathe(0,0,[[.017,0],[.016,.008],[.009,.01],[.008,.006],[0,.006]],RM.metal,BRASS,{n:18}));
- grid(1,1,(u,v)=>[(u-.5)*.12,-.0835,1.1+(.5-v)*.08],RM.sheet,[1,1,1],{uv:onWall(522,1712,116,76)});cub(0,-.077,1.058,.124,.012,.084,RM.metal,BRASS);
- bx(0,-.06,1.385,.31,.06,.09,RM.metal,STEEL,{r:.006});realCast=false;grid(1,1,(u,v)=>[(u-.5)*.285,-.0915,1.43+(v-.5)*.07],RM.plain,[.48,1,.74],{em:{sign:true}});realCast=true
+ // two locks: a lever below, a night latch above; a chain and a peephole
+ bx(.325,-.078,.56,.044,.012,.17,RM.metal,CHROME,{r:.004});wire([[.325,-.085,.665],[.325,-.122,.665],[.312,-.128,.665],[.225,-.128,.661]],.0078,RM.metal,CHROME,9);cub(.325,-.085,.59,.006,.003,.018,RM.plain,[.03,.02,.02]);
+ bx(.325,-.088,.83,.08,.034,.062,RM.enamel,[.33,.31,.28],{r:.005});facing(.325,-.104,.861,()=>{lathe(0,0,[[.017,0],[.016,.006],[0,.007]],RM.metal,STEEL,{n:18});cub(0,0,.006,.028,.007,.01,RM.metal,STEEL)});
+ bx(.29,-.082,.985,.1,.01,.018,RM.metal,STEEL,{r:.003});bx(.415,-.07,.98,.026,.016,.032,RM.metal,STEEL,{r:.003});
+ for(let i=0;i<13;i++){const t=(i+.5)/13,x=mix(.262,.41,t),z=.99-.058*Math.sin(t*PI);wire(curve(8,q=>[x+.0085*Math.cos(q*TAU),-.096+(i%2?.0045*Math.sin(q*TAU):0),z+(i%2?0:.0045*Math.sin(q*TAU))]),.0016,RM.metal,STEEL,4)}
+ facing(0,-.07,.98,()=>lathe(0,0,[[.015,0],[.014,.008],[.008,.01]],RM.metal,CHROME,{n:18}));realCast=false;facing(0,-.0785,.98,()=>lathe(0,0,[[.0082,0],[0,.0005]],RM.plain,[.9,.66,.36],{n:10,em:{sign:true}}));realCast=true;
+ // the doorphone
+ bx(.64,-.016,.9,.085,.03,.21,RM.plain,[.70,.68,.61],{r:.008});for(const z of [.925,1.075])soft(.625,-.05,z,.038,.032,.05,RM.plain,[.72,.70,.63],{r:.014,n:5});bx(.625,-.062,.925,.03,.02,.15,RM.plain,[.72,.70,.63],{r:.007});bx(.668,-.034,.985,.012,.006,.012,RM.plain,[.2,.19,.18],{r:.002});
+ wire(curve(60,t=>[.625-.03*Math.sin(t*PI)+.0062*Math.cos(t*120),-.045+.0062*Math.sin(t*120),.905-.13*Math.sin(t*PI)]),.0019,RM.plain,[.62,.6,.54],4);wire([[.665,-.01,1.11],[.665,-.008,1.3],[.665,-.008,1.53]],.004,RM.plain,[.66,.64,.57],6);
+ // the fuse box
+ within((a,b,c)=>[a-.66,b,c],()=>drawWall.meter());
+ // doormat
+ realCast=false;grid(26,16,(u,v)=>[(u-.5)*.66,-.13-v*.38,.009+.004*folds(u*22,v*16,2)*Math.min(1,20*Math.min(u,1-u,v,1-v))],RM.linen,[.17,.19,.17],{uv:(u,v)=>[u*2.6,v*1.5]});realCast=true
+}
+function drawRunner(){
+ realCast=false;grid(14,46,(u,v)=>[(v-.5)*2.5+.006*Math.sin(u*9),(u-.5)*.74+.009*Math.sin(v*17),.007+.004*clamp(folds(v*9,u*3,4)*2+.4)*clamp(Math.min(u,1-u,v,1-v)*18)],RM.linen,[1,1,1],{uv:(u,v)=>[u*.74,v*2.5],fin:46});realCast=true
 }
 function drawRug(){
  realCast=false;
@@ -2897,20 +3075,21 @@ function drawSheet(R){
 }
 function realCell(x,y,r){
  const th=r?r.theme:-1,wet=th===2||th===4,up=[0,0,1],N=fine(10);RT=RW;loc=null;
- const lay=(z,n,mat,k,col)=>net(n,n,(i,j)=>{const p=[x+i/n,y+j/n,z];return {p,n:up,t:[p[0]*k,p[1]*k],ao:realAo(p[0],p[1],z,up)}},mat,col);
- realCast=false;if(wet)lay(0,N,RM.floor,1.5,th===4?[.8,.93,1]:white);else lay(0,N,RM.parquet,1/1.35,r?white:[.84,.83,.83]);
+ const lay=(z,n,mat,k,col,fin=0)=>net(n,n,(i,j)=>{const p=[x+i/n,y+j/n,z];return {p,n:up,t:[p[0]*k,p[1]*k],ao:realAo(p[0],p[1],z,up)}},mat,col,null,fin);
+ realCast=false;if(wet)lay(0,N,RM.floor,1.5,th===4?[.8,.93,1]:white);else if(th===6)lay(0,N,RM.plain,1,white,45);else lay(0,N,RM.parquet,1/1.35,r?white:[.84,.83,.83]);
  lay(1.58,4,RM.plaster,.52,wet?[.93,.95,.9]:[.96,.94,.88]);realCast=true;
  for(const d of DIRS){
   const k=idx(x+d[0],y+d[1]);if(!map[k]&&(!r||roomOf[k]>=0))continue;
   const X=x+.5+d[0]*.5,Y=y+.5+d[1]*.5;at(X,Y,d);
-  if(!map[k]){place(wet?model('doorWhite',()=>drawDoorway(RM.enamel,[.82,.8,.71])):model('door',()=>drawDoorway(RM.wood,WALNUT)),X,Y,d);continue}
+  if(!map[k]){place(wet||th===6?model('doorWhite',()=>drawDoorway(RM.enamel,[.82,.8,.71])):model('door',()=>drawDoorway(RM.wood,WALNUT)),X,Y,d);continue}
   const along=Math.abs(d[0])>.5?1:0,n=[-d[0],-d[1],0];
-  const wall=(z0,z1,nz,mat,ku,kz,col)=>{nz=fine(nz);const nx=fine(8);net(nx,nz,(i,j)=>{const p=pt(i/nx-.5,0,mix(z0,z1,j/nz));return {p,n,t:[p[along]*ku,-p[2]*kz],ao:realAo(p[0],p[1],p[2],n)}},mat,col)};
+  const wall=(z0,z1,nz,mat,ku,kz,col,fin=0)=>{nz=fine(nz);const nx=fine(8);net(nx,nz,(i,j)=>{const p=pt(i/nx-.5,0,mix(z0,z1,j/nz));return {p,n,t:[p[along]*ku,-p[2]*kz],ao:realAo(p[0],p[1],p[2],n)}},mat,col,null,fin)};
   let kind='dry';RT=RW;
   if(th===0||th===5)wall(0,1.58,10,RM.paper,1,1,th?[.93,.88,.82]:white);
   else if(th===1)wall(0,1.58,10,RM.stripes,1,1,white);
   else if(th===3)wall(0,1.58,10,RM.stripes,1,1,[.86,.96,.74]);
-  else if(th===2){wall(0,.791,6,RM.tile,2,1/.5272,[.95,.97,.93]);wall(.791,1.58,6,RM.plaster,.8,.8,[.83,.9,.79]);kind='kitchen'}
+  else if(th===6){wall(0,1.58,10,RM.paper,1,1,white,44);kind='entry'}
+  else if(th===2){wall(0,.791,6,RM.tile,2,1/.5272,[.95,.97,.93]);wall(.791,1.58,6,RM.plaster,.8,.8,[.83,.9,.79]);kind=r.furniture.some(f=>f.look&&f.x===x&&f.y===y&&f.d===d)?'kitchenWindow':'kitchen'}
   else if(th===4){wall(0,1.186,8,RM.tile,2,1/.5272,[.83,.94,.97]);wall(1.186,1.58,4,RM.plaster,.8,.8,[.86,.92,.92]);kind='bath'}
   else{wall(0,.79,6,RM.oil,.9,.9,white);wall(.79,1.58,6,RM.plaster,.8,.8,[.9,.88,.81]);kind='hall'}
   place(model('wall-'+kind,drawWall[kind]),X,Y,d);
@@ -2919,13 +3098,13 @@ function realCell(x,y,r){
  }
 }
 // Build the shapes one by one while the menu is open, so a chapter starts at once.
-const PREP=[['floor',drawFloorLamp],['door',()=>drawDoorway(RM.wood,WALNUT)],['doorWhite',()=>drawDoorway(RM.enamel,[.82,.8,.71])],['exit',drawExit],['rug',drawRug],['switch',drawWall.switch],['meter',drawWall.meter],['chand',drawLamp.chand],['chandSwitch',drawLamp.chandSwitch]];
-for(const k of ['dry','hall','kitchen','bath'])PREP.push(['wall-'+k,drawWall[k]]);
+const PREP=[['floor',drawFloorLamp],['door',()=>drawDoorway(RM.wood,WALNUT)],['doorWhite',()=>drawDoorway(RM.enamel,[.82,.8,.71])],['exit',drawExit],['rug',drawRug],['runner',drawRunner],['plafon',drawLamp.plafon],['plafonSwitch',drawLamp.plafonSwitch],['cabinet60',R=>drawFurniture('cabinet',HALL,R)],['switch',drawWall.switch],['meter',drawWall.meter],['chand',drawLamp.chand],['chandSwitch',drawLamp.chandSwitch]];
+for(const k of ['dry','hall','entry','kitchen','bath'])PREP.push(['wall-'+k,drawWall[k]]);
 for(const k of ['desk','night','tv','sconce'])PREP.push([k,drawLamp[k]]);
 for(const k of ['sofa','cabinet','painting','plant','stool'])PREP.push([k+'00',R=>drawFurniture(k,0,R)]);
 for(const v of [0,1])PREP.push(['book0'+v,R=>drawFurniture('book',0,R)]);
 for(const t of [0,4])PREP.push(['radiator'+t+'0',R=>drawFurniture('radiator',t,R)]);
-for(const [k,t] of [['bed',0],['fridge',2],['stove',2],['sink',2],['sink',4],['washer',4],['table',2],['table',0]])PREP.push([k+t+'0',()=>drawMore[k](t)]);
+for(const [k,t] of [['bed',0],['fridge',2],['stove',2],['sink',2],['sink',4],['washer',4],['table',2],['table',0],['coats',0],['mirror',0],['shoes',0]])PREP.push([k+t+'0',()=>drawMore[k](t)]);
 function prepare(){if(!realOn()||!PREP.length)return;const [k,f]=PREP.shift();model(k,f);setTimeout(prepare,state==='play'?400:16)}
 
 const looks=[
@@ -3125,7 +3304,7 @@ function ceilingFree(x,y){
 // climb: 0 floor, 1 wall, 2 ceiling. Floor and ceiling are reached through a wall.
 function climbTick(m,dt,ahead){
  if(m.climb===undefined){m.climb=0;m.climbGoal=0;m.climbT=range(1.4,3.2)}
- if(m.retiring&&m.backClimb!==undefined){m.climbGoal=m.backClimb;m.climbT=9}
+ if(m.retiring){m.climbGoal=m.backClimb||0;m.climbT=9}else if(m.lit){m.climbGoal=0;m.climbT=range(1.4,3.2)}
  const d=lengthTo(m),spider=m.bridge&&m.arch>.9;
  // Start up only with a long clear run ahead; abort only for an obstacle right in front.
  const near=ceilingFree(m.x,m.y)&&ahead.slice(0,2).every(p=>ceilingFree(p.x,p.y));
@@ -3141,14 +3320,16 @@ function climbTick(m,dt,ahead){
  m.climbT-=dt;
  if(rest&&m.climbT<=0){m.climbT=range(3,6.5);const r=Math.random();m.climbGoal=r<.58?2:r<.78?1:0}
  let goal=spider?m.climbGoal:0;
- if(goal===2&&!(m.climb>.02?near:free))goal=0;
+ if(goal===2&&!m.retiring&&!(m.climb>.02?near:free))goal=0;
  if(goal>0&&!m.wn)goal=0;
  if(goal===1&&m.wn){
   const s0=m.wn[0]*m.x+m.wn[1]*m.y-m.wc;
-  if(s0>.85||!map[idx(m.x-m.wn[0]*(s0+.06),m.y-m.wn[1]*(s0+.06))])goal=0
+  if(s0>.85||!map[idx(m.x-m.wn[0]*(s0+.06),m.y-m.wn[1]*(s0+.06))])goal=0;
+  // Come down before the wall ends at a door or a corner, not after.
+  const a=ahead[0];if(a){const s1=m.wn[0]*a.x+m.wn[1]*a.y-m.wc;if(s1<0||s1>.85||!map[idx(a.x-m.wn[0]*(s1+.06),a.y-m.wn[1]*(s1+.06))])goal=0}
  }
  if(!m.retiring&&d<(m.climb>.05?1.4:2.4))goal=0;
- m.climb+=clamp(goal-m.climb,-1.9*dt,1.9*dt)
+ const rate=m.lit?3.3:m.retiring?2.5:1.9;m.climb+=clamp(goal-m.climb,-rate*dt,rate*dt)
 }
 // The body frame: origin on the surface, N away from it, A towards Mark along it.
 function mimicFrame(m,mirage,fx,fy){
@@ -3161,6 +3342,7 @@ function mimicFrame(m,mirage,fx,fy){
   else{const q=(c-1)*PI/2;s=s0*Math.sin(q);z=CEIL-(CEIL-hW)*Math.cos(q);nh=Math.cos(q);nz=-Math.sin(q)}
   o=[m.x-wn[0]*(s0-s),m.y-wn[1]*(s0-s),z];N=[wn[0]*nh,wn[1]*nh,nz]
  }
+ if(m.hop&&!caught&&!mirage)o=[o[0]+N[0]*m.hop,o[1]+N[1]*m.hop,o[2]+N[2]*m.hop];
  const rx=P.x-o[0],ry=P.y-o[1],rz=eye-o[2]+.35,k=rx*N[0]+ry*N[1]+rz*N[2];
  let A=[rx-k*N[0],ry-k*N[1],rz-k*N[2]];const al=Math.hypot(A[0],A[1],A[2]);
  A=al>1e-4?[A[0]/al,A[1]/al,A[2]/al]:[fx,fy,0];
@@ -3208,7 +3390,7 @@ function climbFrame(m,mirage){
 // Жилец. Integrate the spine, gaze, trailing hair and foot plants with the
 // simulation. Nothing depends on frame rate, line of sight or the camera FOV.
 function tenantTick(m,dt){
- const gaze=m.study?Math.PI:Math.atan2(P.y-m.y,P.x-m.x);
+ const gaze=m.study?Math.PI:m.eyeTo??Math.atan2(P.y-m.y,P.x-m.x);
  const d=m.lean||1,a=m.arch||0;
  let r=m.figure;
  if(!r)r=m.figure={x:m.x,y:m.y,gaze,yaw:gaze+2.35*(m.backTurn||0),owl:0,turn:0,look:gaze,pace:0,drive:0,
@@ -3222,29 +3404,33 @@ function tenantTick(m,dt){
   r[key]+=r[rate]*dt
  };
  const dx=m.x-r.x,dy=m.y-r.y,speed=m.peer||m.seek?.step==='listen'?0:Math.hypot(dx,dy)/Math.max(.001,dt);
- const track=speed>.09?Math.atan2(dy,dx)+(m.retiring?PI:0):gaze;
+ const flee=!!m.fleeing,track=speed>.09?Math.atan2(dy,dx)+(m.retiring&&!flee||m.lit&&m.lit.step!=='rush'?PI:0):gaze;
+ {const k=speed>.02?Math.min(1.25,speed/1.5)/Math.hypot(dx,dy):0;r.vx=follow(r.vx||0,dx*k,6.5);r.vy=follow(r.vy||0,dy*k,6.5)}
  r.x=m.x;r.y=m.y;r.clock+=dt;
  r.gaze+=wrap(gaze-r.gaze);
- const direction=clamp(wrap(track-r.gaze),-1.14,1.14);
- r.turn=follow(r.turn,direction*(m.retiring?.36:.76),9);
+ // Running away he turns his whole body where he is going, the shorter way round and without swinging back.
+ let direction=wrap(track-r.gaze);
+ if(flee)direction=speed>.09?direction+TAU*Math.round((r.turn-direction)/TAU):r.turn;else direction=clamp(direction,-1.14,1.14)*(m.retiring?.36:m.lit?.3:.76);
+ r.turn=follow(r.turn,direction,flee?7:9);
  const target=r.gaze+r.turn+.117*d*(1-a)*(1-r.pace)+2.35*(m.backTurn||0);
- const yawDelta=wrap(target-r.yaw),flip=m.flipT>0?2.7:1;
+ const yawDelta=wrap(target-r.yaw),flip=m.flipT>0?2.7:flee?1.7:1;
  if(m.flipT>0)m.flipT-=dt;
  r.yaw+=clamp(yawDelta*(1-Math.exp(-dt*8.2*flip)),-dt*4.3*flip,dt*4.3*flip);
  // The head comes round over the shoulder slowly, and unwinds with the flip.
- r.owl=follow(r.owl||0,m.backTurn?smooth01(((m.age||0)-.45)/1.5):0,m.backTurn?3:7.5);
+ r.owl=follow(r.owl||0,m.backTurn?smooth01(((m.age||0)-.45)/1.5):flee?(m.glanceT>0?1:m.fleeT<.8?.75:0):0,m.backTurn?3:flee?6:7.5);
  r.look+=clamp(wrap(r.gaze-r.look)*(1-Math.exp(-dt*15)),-dt*6,dt*6);
  r.drive=follow(r.drive,clamp(speed/3.55),speed>.2?14:8);
  r.pace=follow(r.pace,clamp(speed/.84),speed>.2?16:9);
  // On its feet and moving it is only a shadow; stopped, it takes shape again.
  const shadowWalk=!m.bridge&&r.pace>.25;
- r.ghost=follow(r.ghost||0,shadowWalk?1:0,shadowWalk?2.6:m.bridge?9:1.8);
- r.retract=follow(r.retract,m.retiring?1:0,6.8);m.bow=follow(m.bow||0,m.seek?.step==='listen'?1:0,2.1);
+ r.ghost=follow(r.ghost||0,shadowWalk||m.shade||m.sink>.1?1:0,m.shade||m.sink>.1?16:shadowWalk?2.6:m.bridge?6:1.8);
+ const away=m.retiring&&!flee;r.retract=follow(r.retract,away||m.recoil>.2?1:0,6.8);m.bow=follow(m.bow||0,m.seek?.step==='listen'?1:0,2.1);
  const u=m.walk||0,v=r.drive,roll=Math.sin(u+1.03)*r.pace;
  spring('sway','turnV',.037*roll+.049*clamp(yawDelta,-1,1),19,.76);
  spring('drift','dragV',-.064*roll-.064*clamp(yawDelta,-1,1),12,.59);
- spring('lag','lagV',(m.retiring?.115:-.16)*v-.024*Math.cos(u*2)*v,13,.57);
- r.trail=follow(r.trail,m.pounce>0&&!m.held?1:0,10);
+ spring('lag','lagV',(away?.115:-.16)*v-.024*Math.cos(u*2)*v,13,.57);
+ r.trail=follow(r.trail,m.pounce>0&&!m.held||m.hop>.02||flee&&m.bridge?1:0,10);
+ const air=clamp((m.hop||0)/.16);
  // Freeze a contacting hand/foot in world space. Its next swing takes
  // off from that same point, even when the body is entering a corner.
  const frame=r.frame=tenantFrame(m,r,false,dt);
@@ -3264,23 +3450,24 @@ function tenantTick(m,dt){
   const reach=arm?.122:.126;
   const lift=Math.sin(PI*q),swing=lift*lift*(1+.33*Math.cos(q*PI));
   const rest=arm?s*.096:-s*.088;
-  const advance=mix(rest,stepLen*f,r.pace);
+  // In the air the arms reach forward and the legs trail behind.
+  const advance=mix(rest,stepLen*f,r.pace)*(1-.6*air)+air*(m.recoil>.25?(arm?-.12:.1):arm?.21:-.2);
   const x=tx+s*(arm?.081:.035)*swing*r.pace;
-  const z=(arm?.031:.049)+reach*swing*r.pace;
+  const z=(arm?.031:.049)+reach*swing*r.pace*(1-.7*air)+(arm?.05:-.015)*air;
   const pos=frame.anchor(x,z,ty+advance);
-  const canLock=(a<.025&&!arm||a>.975)&&Math.abs(frame.phase-Math.round(frame.phase))<.025;
+  const canLock=air<.01&&(a<.025&&!arm||a>.975)&&Math.abs(frame.phase-Math.round(frame.phase))<.025;
   if(!canLock){leg.lock=null}
   else if(on&&(!leg.on||!leg.lock))leg.lock=pos.slice();
   if(leg.lock){
    const diff=sub(leg.lock,pos),dist=Math.hypot(...diff);
    // Relax a hold if pushed around a tight corner or during a sudden stop.
-   const weight=(on?1:1-smooth01((m.retiring?1-q:q)*2.8))*(1-smooth01((dist-.15)/.29));
+   const weight=(on?1:1-smooth01((m.retiring||m.lit&&m.way==='back'&&(m.lit.step==='burn'||m.lit.step==='edge')?1-q:q)*2.8))*(1-smooth01((dist-.15)/.29));
    for(let j=0;j<3;j++)pos[j]+=diff[j]*weight;
    if(!on&&weight<.001)leg.lock=null
   }
   // After the wrist or heel rounds a right angle, transfer support over
   // several frames. Avoid pulling the entire arm across the corner in one.
-  leg.wrapLeft=frame.phase>.001&&frame.phase<1.999?.155:Math.max(0,(leg.wrapLeft||0)-dt);
+  leg.wrapLeft=frame.phase>.001&&frame.phase<1.999||air>.01?.155:Math.max(0,(leg.wrapLeft||0)-dt);
   if(settings.model===2&&leg.point&&dt>0&&leg.wrapLeft>0){
    const dp=sub(pos,leg.point),distance=Math.hypot(...dp);
    const limit=((arm?6.92:7.45)+5*smooth01(1-leg.wrapLeft/.155))*dt;
@@ -3318,7 +3505,7 @@ function tenantFrame(m,r,mirage,dt=0){
    if(!r.reverse)r.reverse=Math.abs(sin)>.02?Math.sign(sin):m.lean||1;
    a=Math.abs(a)*r.reverse
   }else r.reverse=0;
-  const max=dt*4.65;
+  const max=dt*(m.fleeing?7.4:4.65);
   if(Math.abs(a)>max){
    a=clamp(a,-max,max);
    axis=plus(plus([0,0,0],prev,Math.cos(a)),right,Math.sin(a))
@@ -3346,7 +3533,7 @@ function tenantFrame(m,r,mirage,dt=0){
 }
 function neighbor(m,mirage){
  if(!mirage&&m.peer&&hide&&hide.phase!=='out')return classicNeighbor(m,false);
- if(mirage)return classicNeighbor(m,true);
+ if(mirage)return settings.model===2?tenantMesh(m,false):classicNeighbor(m,true);
  if(settings.model===0)return classicNeighbor(m,mirage);
  if(settings.model===1)return angularMesh(m,mirage);
  if(settings.model===3)return earlierNeighbor(m,mirage);
@@ -3479,15 +3666,17 @@ function tenantMesh(m,mirage){
  const active=sc?0:arch,fold=active,w=m.walk||0,go=r.drive,watch=m.watch||0;
  const back=m.retiring,nostep=mirage||caught,shoe=Math.sin(w)*go;
  const motion=r.trail*go,phase=t+(m.gaitSeed||0);
- const breath=Math.sin(phase*2.09),shift=Math.sin(phase*1.19),jerk=Math.pow(Math.max(0,Math.sin(phase*1.71+.7*Math.sin(phase*2.2))),26);
+ // sh: how much of a shadow he is. fl: a point on a limb that hangs and ripples like cloth under water.
+ const sh=caught||m.study?0:smooth01(1-1.12*arch)*(1-(m.bow||0)),slim=k=>mix(1,k,sh),vel=[(r.vx||0)*sh,(r.vy||0)*sh],flow=Math.min(1,Math.hypot(...vel)),ahead=vel[0]*forward[0]+vel[1]*forward[1],trailK=.24+.2*(m.shade||0);
+ const breath=Math.sin(phase*2.09),shift=Math.sin(phase*1.19),jerk=(1-sh)*Math.pow(Math.max(0,Math.sin(phase*1.71+.7*Math.sin(phase*2.2))),26);
  const high=D<(touchMode?1.6:2.25)&&settings.quality>0,far=D>(touchMode?3.7:4.5),mid=touchMode?(far?6:high?10:8):far?7:high?12:9;
  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
  const blend=(a,b,u)=>[mix(a[0],b[0],u),mix(a[1],b[1],u),mix(a[2],b[2],u)];
  const prog=mirage?clamp(1-m.hide):1-(m.fade||0);
  // Hollow stage: too tall for the doors. He stoops under each lintel.
- const tall=m.stage===1&&!sc?1-fold:0,grow=1+.1*tall*(1-.7*(m.bow||0)),o0=at(0,0,0);
+ const tall=m.stage===1&&!sc?1-fold:0,grow=(m.peek?.91:1)*(1+.035*tall*(1-.7*(m.bow||0))),o0=at(0,0,0);
  let duck=0;
- if(!sc&&fold<1&&!m.study)for(const room of rooms)for(const o of room.doors)duck=Math.max(duck,smooth01((.82-Math.hypot(o.x-m.x,o.y-m.y))/.5));
+ if(!sc&&fold<1&&!m.study&&!m.peek)for(const room of rooms)for(const o of room.doors)duck=Math.max(duck,smooth01((.82-Math.hypot(o.x-m.x,o.y-m.y))/.5));
  duck*=Math.max(tall,clamp(1-fold));
  const bow=sc?0:(m.bow||0)*(1-fold);
  const upright=sc?0:clamp(1-fold),ghost=sc?0:Math.max(r.ghost||0,upright)*(1-.5*bow),longLimb=.2*upright*(1-bow);
@@ -3499,10 +3688,22 @@ function tenantMesh(m,mirage){
  const eyes=norm([P.x-m.x,P.y-m.y,.884-B.z0-B.c*.55]);
  const roomLight=clamp(lightAt(m.x,m.y),0,1);
  const key=.4+near*.245+roomLight*.18+(sc?.29:0);
- const fill=1-.23*roomLight;
+ const fill=1-.23*roomLight,PK=m.peek&&m.peek.k>.02?{t:m.peek.t,k:m.peek.k,z:.46}:null;
  function vert(a,n,u,v,mat,k=1,out={}){
   if(grow!==1)a=[o0[0]+(a[0]-o0[0])*grow,o0[1]+(a[1]-o0[1])*grow,o0[2]+(a[2]-o0[2])*grow];
   if(longLimb>0){const z=a[2]-o0[2],hz=.62;a=[a[0],a[1],o0[2]+(z<hz?z*(1+longLimb):z+hz*longLimb)]}
+  if(sh>0){const h=clamp((a[2]-o0[2])/1.5),q=1-h,x=sh*((.013+.021*flow)*Math.sin(h*5.4-phase*1.9)+.012*Math.sin(h*2.6-phase*1.13+1)),y=sh*((.01+.014*flow)*Math.sin(h*4.3-phase*2.3+.8)),T=trailK*q*q-.05*h;
+   a=[a[0]+side[0]*x+forward[0]*y-vel[0]*T,a[1]+side[1]*x+forward[1]*y-vel[1]*T,a[2]]}
+  if(m.sink>0){const k=m.sink,z=a[2]-o0[2],g=1+.55*k,w=.02*k*Math.sin(a[0]*23+a[1]*19+phase*5);a=[o0[0]+(a[0]-o0[0])*g+w,o0[1]+(a[1]-o0[1])*g+w,o0[2]+z*mix(1,.012,k)+.004*k]}
+  if(PK&&(a[2]>PK.z||mat===HAIR)){
+   const {t,k,z}=PK,side=p=>(p[0]-o0[0])*t[0]+(p[1]-o0[1])*t[1];
+   if(mat===HAIR){
+    // the hair does not bend with the body: it hangs straight down from the leaning head
+    if(!PK.c){const c0=center,g=[o0[0]+(c0[0]-o0[0])*grow,o0[1]+(c0[1]-o0[1])*grow,o0[2]+(c0[2]-o0[2])*grow+.62*longLimb],q=side(g),h=k*(g[2]-z);PK.c=g;PK.q=q;PK.h=h;PK.L=(1-Math.cos(h))/k+q*Math.cos(h)-q;PK.Z=z+Math.sin(h)/k-q*Math.sin(h)}
+    const dq=side(a)-PK.q,dz=a[2]-PK.c[2],w=PK.h*smooth01(1+dz/.16),c=Math.cos(w),sn=Math.sin(w),l=PK.L+dq*c+dz*sn-dq;
+    a=[a[0]+t[0]*l,a[1]+t[1]*l,PK.Z+dz*c-dq*sn]
+   }else{const q=side(a),c=Math.cos(k*(a[2]-z)),sn=Math.sin(k*(a[2]-z)),l=(1-c)/k+q*c-q;a=[a[0]+t[0]*l,a[1]+t[1]*l,z+sn/k-q*sn]}
+  }
   const dl=dot(n,moon),nd=clamp(dot(n,eyes)),edge=(1-nd)**3;
   const hair=mat===HAIR||mat===THREAD,cloth=mat===CLOTH,skin=mat===SKIN;
   const bounce=.072+.079*Math.max(0,-n[2]);
@@ -3522,7 +3723,7 @@ function tenantMesh(m,mirage){
   const ao=.65+.35*clamp(Math.min(a[2],CEIL-a[2])*8.5);
   const f=k*prog*ao*(hair?1.28:cloth?1.15:skin?.89:1.07);
   let R=red*f,G=green*f,Bl=blue*f;
-  if(ghost>0){const dark=prog*(.004+.075*edge);R=mix(R,dark*.75,ghost);G=mix(G,dark*.85,ghost);Bl=mix(Bl,dark*1.2,ghost)}
+  if(ghost>0){const dark=prog*(m.peek?.003+.1*edge:.004+.075*edge);R=mix(R,dark*.75,ghost);G=mix(G,dark*.85,ghost);Bl=mix(Bl,dark*1.2,ghost)}
   out.X=a[0];out.Y=a[1];out.Z=a[2];out.U=u;out.V=v;out.tr=R;out.tg=G;out.tb=Bl;return out
  }
 
@@ -3546,40 +3747,41 @@ function tenantMesh(m,mirage){
  const cap=a=>{if(polys)polys.push(a.slice())};
  const point=(o,x,s,y,t)=>[o[0]+x[0]*s+y[0]*t,o[1]+x[1]*s+y[1]*t,o[2]+x[2]*s+y[2]*t];
  const across=(a,b)=>norm(plus(a,b,-dot(a,b)));
- const wave=r.pace,lean=Math.sin(w+1.23)*wave;
+ const wave=r.pace*(1-sh),lean=Math.sin(w+1.23)*wave;
+ const flung=smooth01((m.recoil||0)*1.25),squat=(m.squash||0)**1.5*(1-flung);
  const bend=Math.sin(PI*fold),load=.5*wave*(1+Math.cos(2*w-.66));
  const press=watch*(1-wave),wait=(1-wave)*Math.sin(phase*1.09);
  // Pelvis, ribcage and skull all follow the same change of support.
- const swing=lean*.42+.58*r.sway/.037,depthStep=go*.015+load*.014;
- const trunkRoll=.097*dir+.092*swing+.035*wait;
+ const swing=lean*.42+.58*r.sway/.037*(1-.8*sh),depthStep=(go*.015+load*.014)*(1-sh);
+ const trunkRoll=(.097*dir+.092*swing+.035*wait)*(1-.62*sh);
  const ribTurn=.16*dir+.214*swing+.17*r.turn+.047*shift;
  const hipTurn=-.117*dir-.181*lean+.027*wait;
  const px=-.028*lean-.018*dir+.009*shift;
  const py=mix(-.07,-.401,fold)-.026*motion;
- const pz=mix(.76-.05*go,.419,fold)-.081*bend+.008*breath-depthStep-.13*bow;
+ const pz=mix(.76-.05*go,.419,fold)-.081*bend+.008*breath-depthStep-.13*bow-.1*squat*fold-.07*flung*(1-fold);
  const cx=.037*dir+.61*r.sway+.013*shift-.017*lean;
- const cy=mix(-.035+.09*go,.147,fold)+.052*motion+.044*press-.035*r.retract+.085*duck+.17*bow;
- const cz=mix(1.02-.07*go,.357+.019*swing,fold)-.106*bend-depthStep+.008*breath-.135*duck-.29*bow;
+ const cy=mix(-.035+.09*go,.147,fold)+.052*motion+.044*press-.035*r.retract+.085*duck+.17*bow-.17*flung;
+ const cz=mix(1.02-.07*go,.357+.019*swing,fold)-.106*bend-depthStep+.008*breath-.135*duck-.29*bow-.13*squat*fold+.15*flung*fold;
  const waist=at(px,pz,py),rib=at(cx,cz,cy);
  const pull=.049*press+.012*breath+.008*load;
  const center=at(cx+.022*dir-.044*Math.sin(ribTurn)+.012*wait,
-  cz+mix(.215-.03*go+.02*press,-.089,fold)-.016*motion+.004*breath,
+  cz+mix(.215-.03*go+.02*press,-.089,fold)+.032*sh-.016*motion+.004*breath,
   cy+mix(.072,.232,fold)+pull+.013*go);
  m.headX=center[0];m.headY=center[1];m.headZ=center[2];
  // Limit gaze relative to the collar. Spine and skull now rotate together
  // around wall edges, with a small residual turn towards the player.
  const gaze=Math.atan2(Math.sin(r.look-r.yaw),Math.cos(r.look-r.yaw));
  const owl=r.owl||0;
- const headYaw=mix(.33*ribTurn+.55*clamp(gaze,-.66,.66)+.062*dir*(1-watch),clamp(-gaze,-2.5,2.5),owl);
+ const headYaw=mix(.33*ribTurn+.55*clamp(gaze,-.66,.66)+.062*dir*(1-watch),clamp(-gaze,-2.5,2.5),owl)+.95*flung*dir;
  const tilt=-.69*trunkRoll-.122*dir*press+.025*wait+.3*owl*dir+.34*bow*dir;
- const pitch=.243+.058*go-.159*press+.079*fold+.045*Math.sin(phase*1.31)+.034*load+.32*duck-.1*owl;
+ const pitch=.243+.058*go-.159*press+.079*fold+.045*Math.sin(phase*1.31)+.034*load+.32*duck-.1*owl-.42*flung;
  const front=vec(Math.sin(headYaw),0,Math.cos(headYaw));
  const right=vec(Math.cos(headYaw),0,-Math.sin(headYaw));
  const skullY=plus(plus([0,0,0],front,Math.cos(pitch)),up,-Math.sin(pitch));
  const top=norm(cross(skullY,right)).map(v=>-v);
  const skullX=point([0,0,0],right,Math.cos(tilt),top,Math.sin(tilt));
  const skullZ=point([0,0,0],top,Math.cos(tilt),right,-Math.sin(tilt));
- const headDir=(x,z,y)=>plus(point([0,0,0],skullX,x,skullZ,z),skullY,y);
+ const headDir=(x,z,y)=>plus(point([0,0,0],skullX,x*slim(.8),skullZ,z*slim(1.14)),skullY,y);
  const scaleHead=.79+.19*fold;
  const head=(x,z,y)=>plus(center,headDir(x,z,y),scaleHead);
  const cover=crawl||fold>.18,tile=tenantFace(m);
@@ -3631,7 +3833,8 @@ function tenantMesh(m,mirage){
  ];
  const spine=[];
  for(let j=0;j<keys.length;j++){
-  const [p,rx,ry,brightness]=keys[j],row=[];
+  const thin=slim(j<3?.88:[.8,.76,.7,.64,.63,.62,.6,.56,.52,.5,.5,.52,.55,.58,.6,.62][j-3]),deep=slim(j<3?.9:j<6?.82:.7);
+  const [p,rx0,ry0,brightness]=keys[j],rx=rx0*thin,ry=ry0*deep,row=[];
   zoneNow=j>=5&&j<=14?1:j>=15?2:0;
   // Cloth drapes over the ribs and spine; the hem flares a little.
   const drape=zoneNow?.3:1,pad=j===14?1.08:j>=6&&j<=13?1.035:j===5?1.02:j>=15?1.04:1;
@@ -3720,12 +3923,17 @@ function tenantMesh(m,mirage){
   const reach=Math.sqrt(.5*(h+Math.sqrt(h*h+.000048))+.000066);
   return point(a,axis,u,across(pole,axis),reach)
  }
+ // a limb without joints: the bone line melts into a curve that ripples towards its end
+ const melt=(a,c,z,list,at0,k0,k1,s)=>sh<=0?list:list.map((l,j)=>{
+  const u=at0[j],e=u*u,q=smoothJoint(a,c,z,u),wv=.034*e*Math.sin(u*6.2-phase*2.35+s*1.3),wb=.03*e*Math.sin(u*5.1-phase*1.75+s);
+  return [blend(l[0],plus(plus(q,side,wv),forward,wb),sh),l[1]*slim(mix(k0,k1,u)),l[2]*slim(mix(k0,k1,u)),l[3]]});
  for(const s of [-1,1]){
-  const n=s>0?1:0,foot=r.plants[n],plant=r.plants[n+2];
+  const n=s>0?1:0,foot0=r.plants[n],plant=r.plants[n+2];
+  const foot=sh>0?{lift:foot0.lift*(1-sh),point:blend(foot0.point,at(px+s*(.034+.008*Math.sin(phase*1.3+s)),.07+.012*Math.sin(phase*1.9+s),py-.03-.05*s*dir),sh)}:foot0;
   const ring=spine[spine.length-1],leg=[];
   for(let j=0;j<=12;j++)leg.push(ring[(24+s*j)%24]);
   leg.push(...crotch.slice().reverse());
-  const hip=plus(waist,vec(s*.061,.004*s*swing,.071*s*Math.sin(hipTurn)));
+  const hip=plus(waist,vec(s*.061*slim(.62),.004*s*swing,.071*s*Math.sin(hipTurn)*(1-.6*sh)));
   const lift=foot.lift,ankle=plus(foot.point,vec(0,.024,-.003));
   const kneePole=vec(s*(.221+.66*fold+.11*lift),.024+1.43*fold,1.15-2.15*fold);
   const knee=solve(hip,ankle,kneePole,.345+.098*fold,.36+.136*fold);
@@ -3734,17 +3942,17 @@ function tenantMesh(m,mirage){
   const thigh=blend(hip,knee,.36),calf=blend(knee,ankle,.295);
   const first=plus(blend(hip,knee,.19),vec(s*.004,-.034,-.004));
   const trouser=j=>j<12,cuff=j=>mix(.064,.044,j/11);
-  const legEnd=shaft(leg,forward,[
+  const legEnd=shaft(leg,forward,melt(hip,plus(blend(hip,ankle,.5),forward,.05),ankle,[
    [first,.063,.056,.73],[thigh,.058,.052,.8],[blend(hip,knee,.56),.046,.043,.82],
    [blend(hip,knee,.741),.035,.032,.81],[L,.039,.032,.88],
    [smoothJoint(L,knee,R,.37),.041,.036,.89],[smoothJoint(L,knee,R,.63),.039,.036,.8],
    [R,.031,.029,.81],[plus(calf,vec(.005*s,0,-.012+.021*fold)),.037,.033,.92],
    [blend(knee,ankle,.472),.027,.023,.91],[blend(knee,ankle,.694),.018,.016,.81],
    [blend(knee,ankle,.864),.016,.014,.77],[ankle,.02,.018,.7],[heel,.022,.02,.72]
-  ].map((l,j)=>trouser(j)?[l[0],Math.max(l[1]*1.15,cuff(j)),Math.max(l[2]*1.15,cuff(j)*.92),l[3]]:l),s,0,hip,52,29,null,j=>trouser(j)?2:0);
+  ].map((l,j)=>trouser(j)?[l[0],Math.max(l[1]*1.15,cuff(j)),Math.max(l[2]*1.15,cuff(j)*.92),l[3]]:l),[.1,.19,.29,.38,.44,.48,.53,.58,.65,.74,.85,.93,1,1.04],.72,.46,s),s,0,hip,52,29,null,j=>trouser(j)?2:0);
   const toeAngle=PI*fold+.119;
-  const footF=vec(s*Math.sin(toeAngle),0,Math.cos(toeAngle)),footS=vec(s*Math.cos(toeAngle),0,-Math.sin(toeAngle));
-  const toe=(x,y,z)=>plus(point(heel,footF,y,footS,x),up,z-.046*lift*y/.17);
+  const footF0=vec(s*Math.sin(toeAngle),0,Math.cos(toeAngle)),footF=sh>0?norm(blend(footF0,vec(s*.06,-1,.3-.5*ahead),sh)):footF0,footS=vec(s*Math.cos(toeAngle),0,-Math.sin(toeAngle));
+  const toe=(x,y,z)=>plus(point(heel,footF,y,footS,x*slim(.7)),up,(z-.046*lift*y/.17)*(1-sh));
   const ball=toe(.002,.088,-.022);
   const pivot=shaft(legEnd,forward,[
    [toe(0,.034,-.009),.024,.024,.81],[toe(0,.054,-.015),.019,.028,.85],
@@ -3771,24 +3979,36 @@ function tenantMesh(m,mirage){
   if(s<0){shoulderLoop.reverse();shoulderLoop.push(...shoulderLoop.splice(0,7))}
   const swingArm=s*(.65*Math.sin(w+1.15)*wave+.35*swing);
   if(soft)for(const k of shoulderLoop)soft.add(k);
-  const shoulder=plus(rib,vec(s*.134*Math.cos(ribTurn),.022-.036*fold-s*trunkRoll*.134+.024*plant.lift*fold,.127*s*Math.sin(ribTurn)));
+  const shoulder=plus(rib,vec(s*.134*slim(.6)*Math.cos(ribTurn),.022-.036*fold-s*trunkRoll*.134+.024*plant.lift*fold-.02*sh,.127*s*Math.sin(ribTurn)*slim(.6)));
   const reach=s===dir?.442+.23*press:.018;
   const carry=reach+.116*motion+.082*shift+.075*s*press;
   const edge=dot(sub(knee,rib),side)*s;
   const clearance=Math.max(.178+.026*go,edge+.09);
   const z=.245+.244*carry+.047*swingArm+.031*s*dir+.026*breath*dir+.041*lift-.055*tall;
-  const handRest=at(cx+s*clearance,z,.128+.201*swingArm+.39*carry+.064*go-.048*r.retract);
-  const flat=smooth01((fold-.025)/.868);
-  const wrist=blend(handRest,plus(plant.point,vec(0,.009,0)),flat);
+  const handHang=sh>0?at(cx+s*(.125+.018*Math.sin(phase*1.21+2*s)),.36+.02*Math.sin(phase*.9+s),cy-.01+.03*Math.sin(phase*1.4+2.1*s)):null;
+  const handRest0=at(cx+s*clearance,z,.128+.201*swingArm+.39*carry+.064*go-.048*r.retract);
+  const handRest=handHang?blend(handRest0,handHang,sh):handRest0,flat=smooth01((fold-.025)/.868);
+  let wrist=blend(handRest,plus(plant.point,vec(0,.009,0)),flat);
+  if(flung>.01&&s===dir)wrist=blend(wrist,plus(plus(center,front,.2),up,.03),flung*.9);
+  // the hand on the door post: the place is found before the body is bent
+  const grip=m.peek&&dot(side,[m.peek.t[0],m.peek.t[1],0])*s<0?m.peek.g:0;
+  if(grip>0){
+   const {t}=m.peek,F=m.F,L=[m.vx-t[0]*.405-F[0]*.36-o0[0],m.vy-t[1]*.405-F[1]*.36-o0[1]],K=m.peek.k+.001;
+   let q=L[0]*t[0]+L[1]*t[1],z=.93;const f=L[0]*F[0]+L[1]*F[1];
+   if(PK){const u=1/K-q,h=z-PK.z,ro=Math.hypot(u,h);z=PK.z+Math.atan2(h,u)/K;q=1/K-ro}
+   z=(z-.62*longLimb)/grow;q/=grow;const e=f/grow;
+   wrist=blend(wrist,[o0[0]+t[0]*q+F[0]*e,o0[1]+t[1]*q+F[1]*e,z],grip)
+  }
   const pole=vec(s*(.386+.37*fold),.151+fold*(1.43+.21*plant.lift+.15*s*dir),-1.21+1.63*fold-.095*swingArm);
   const elbow=solve(shoulder,wrist,pole,(.385+.084*fold)*(1+.9*longLimb),(.425+.112*fold)*(1+.9*longLimb));
   const A=blend(shoulder,elbow,.849),C=blend(elbow,wrist,.146);
-  const handDir=norm(blend(vec(-.32*s,-1,.261+carry*.46+.16*swingArm),vec(s*.384,-.157-.32*plant.lift,1),flat));
+  const handDir=norm(blend(blend(vec(-.32*s,-1,.261+carry*.46+.16*swingArm),vec(.05*s,-1,.12-.5*ahead+.1*Math.sin(phase*1.6+s)),sh),vec(s*.384,-.157-.32*plant.lift,1),flat));
+  if(grip>0){const g=norm(blend(handDir,[-m.F[0]-m.peek.t[0]*.12,-m.F[1]-m.peek.t[1]*.12,.12],grip));for(let i=0;i<3;i++)handDir[i]=g[i]}
   const handSide=across(vec(s,0,0),handDir);
   const handUp=cross(handSide,handDir).map(x=>x*s);
   const inside=handSide.map(x=>-x);
   const delt=plus(blend(shoulder,elbow,.168),vec(s*.009,.012,0));
-  const armEnd=shaft(shoulderLoop,forward,[
+  const armEnd=shaft(shoulderLoop,forward,melt(shoulder,plus(blend(shoulder,wrist,.46),side,s*.045),wrist,[
    [blend(shoulder,delt,.38),.056,.056,.9],[delt,.053,.052,.92],
    [blend(shoulder,elbow,.281),.05,.048,.88],[blend(shoulder,elbow,.436),.047,.045,.86],
    [blend(shoulder,elbow,.632),.027,.026,.82],[A,.021,.022,.8],
@@ -3798,9 +4018,9 @@ function tenantMesh(m,mirage){
    [blend(elbow,wrist,.585),.021,.017,.87],[blend(elbow,wrist,.802),.015,.013,.89],
    [blend(elbow,wrist,.912),.016,.013,.86],[wrist,.017,.015,.83],
    [plus(wrist,handDir,.021),.022,.016,.91]
-  ],s,PI/6,shoulder,26,23,inside,j=>j<4?1:0);
+  ],[.03,.08,.14,.22,.32,.42,.46,.5,.54,.58,.65,.72,.8,.9,.95,1,1.02],.74,.7,s),s,PI/6,shoulder,26,23,inside,j=>j<4?1:0);
   function hand(x,y,h){
-   const p=plus(point(wrist,handDir,y,handSide,x),handUp,h);
+   const p=plus(point(wrist,handDir,y*slim(1.12),handSide,x*slim(.72)),handUp,h);
    if(flat>.82){
     const z=dot(sub(p,wrist),up)+.04+.122*plant.lift;
     if(z<.003)return plus(p,up,.003-z)
@@ -3824,8 +4044,8 @@ function tenantMesh(m,mirage){
   const cuts=[knuckle[11],...between,knuckle[5]];
   for(let j=0;j<4;j++){
    const arc=j-1.5,x=arc*.022,spread=.012+.032*flat+.007*plant.lift;
-   const l=[.135,.147,.132,.102][j],f=.48+.33*Math.sin(phase*2.16+s+.38*j)+.14*press;
-   const curl=(.63+.51*f)*(1-flat)+.17*plant.lift;
+   const l=[.135,.147,.132,.102][j]*slim(1.75),f=.48+.33*Math.sin(phase*2.16+s+.38*j)+.14*press;
+   const curl=(.63+.51*f)*(1-flat)*slim(.42)+.17*plant.lift;
    const j0=hand(x,.097,0),j1=hand(x+arc*spread*.28,.109+l*.17,.007);
    const j2=hand(x+arc*spread*.68,.102+l*.61,.017-.024*curl);
    const j3=hand(x+arc*spread,.103+l*(.935-.224*curl),-.013-.041*curl);
@@ -3850,7 +4070,7 @@ function tenantMesh(m,mirage){
   const a=(i*.618033989%1)*TAU+.056*(random()-.5),jitter=random()-.5,seed=random()*TAU;
   const faceLock=Math.cos(a)>.52,loose=i%5===0,sidePart=(.072+.034*shift)*Math.cos(a);
   const width=(loose?.032:TAU/locks*(cover?.99:1.3))*(.77+random()*.39);
-  const drop=(cover?.31:.2)+(cover?.2:.17)*random()+.036*Math.cos(5*a);
+  const drop=(cover?.31:.2)+(cover?.2:.17)*random()+.036*Math.cos(5*a)+sh*(.1+.2*Math.max(0,-Math.cos(a)));
   const tint=.79+.36*random(),u0=39+361*random();
   if(!cover&&faceLock&&Math.abs(Math.sin(a)+sidePart)<(loose?.555:.828)&&i!==8)continue;
   let last;
@@ -3863,7 +4083,7 @@ function tenantMesh(m,mirage){
    const vertical=.148*Math.cos(curvature),dy=Math.sin(b)*rad,df=Math.cos(b)*(rad+.018);
    const drift=(.016*Math.sin(fallTime*2.49+seed*.38+1.14*k)+r.drift+.012*jerk*dir)*weight;
    const U=head(dy,vertical,df);
-   const leeway=(drag*(.84+.32*jitter)+.029*Math.sin(fallTime*2.4+seed))*weight;
+   const leeway=((drag-.1*flow)*(.84+.32*jitter)+.029*Math.sin(fallTime*2.4+seed))*weight;
    U[0]+=X[0]*drift+toEye[0]*leeway;U[1]+=X[1]*drift+toEye[1]*leeway;
    U[2]-=drop*fall;
    if(!cover&&fold<.5){
@@ -3872,8 +4092,8 @@ function tenantMesh(m,mirage){
     if(hgt>0&&hgt<crown){
      const q=hgt/crown,axis=blend(waist,c7,q),off=sub(U,axis);
      const ds=dot(off,side),df=dot(off,forward);
-     const RX=q<.74?mix(.136,.16,q/.74):q<.89?mix(.16,.142,(q-.74)/.15):mix(.142,.088,(q-.89)/.11);
-     const RY=(q<.74?mix(.085,.094,q/.74):mix(.094,.072,(q-.74)/.26))+.016,e=Math.hypot(ds/(RX+.01),df/RY);
+     const RX=slim(.64)*(q<.74?mix(.136,.16,q/.74):q<.89?mix(.16,.142,(q-.74)/.15):mix(.142,.088,(q-.89)/.11));
+     const RY=slim(.76)*(q<.74?mix(.085,.094,q/.74):mix(.094,.072,(q-.74)/.26))+.016,e=Math.hypot(ds/(RX+.01),df/RY);
      if(e<1){
       const k=e>.05?1/e-1:0,back=e>.05?0:RY;
       for(let c=0;c<3;c++)U[c]+=(side[c]*ds+forward[c]*df)*k-forward[c]*back
@@ -4557,7 +4777,7 @@ function classicNeighbor(m,mirage){
  const t=elapsed,walk=m.walk||0,move=m.move||0,held=m.held||0;
  const l=lightAt(m.x,m.y),nearby=clamp(1-D/4),sc=caught&&!mirage?clamp((scareTime-.04)*13):0;
  const fade=(1-(m.fade||0))*(mirage?clamp(1-.64*m.hide):1);
- const lk=mirage||caught?0:m.peer||0,look=lk?PEER[peerLook]:null;
+ const lk=mirage||caught?0:m.peer||0,look=lk?PEER[m.wide?1:peerLook]:null;
  const lit=fade*(.16+nearby*.1+Math.min(.1,l*.12)+sc*.16)*(1-.3*lk);
  const far=D>5,K={lit,amb:shade,gain:fade,lamps:mimicLamps(m),sides:touchMode?(D<2.2?7:far?4:5):D<2.2?9:far?5:7,spec:.2,shine:16,sss:.14,hair:[.024,.021,.02]};
  const SKIN=[.62,.57,.52],HANDC=[.55,.49,.44],NAIL=[.3,.26,.21],BRUISE=[.52,.41,.45],CLOTH=[.2,.19,.172];
@@ -4571,8 +4791,9 @@ function classicNeighbor(m,mirage){
  const pull=back?Math.exp(-2.8*m.elapsedBack):0;
  const lean=(.051*dir+.028*shoe+.026*shift+.033*dir*twitch-.02*dir*shove)*(1-sc)*(1-.8*lk);
  const sway=.009*breath+.019*move*Math.sin(2*w+.4),low=.18*flat;
- const waist=mix(.64+sway-.07*move-.127*sc,.5-low+.021*shoe-.026*shove-.127*lk,archBody);
- const shoulder=mix(.985+sway-.1*move-.052*shove-.21*sc-.21*lk+.031*watch+.037*pull,.49-low-.034*shoe+.016*breath-.051*shove,archBody);
+ const sunk=lk*(m.low||0);
+ const waist=mix(.64+sway-.07*move-.127*sc,.5-low+.021*shoe-.026*shove-.127*lk,archBody)-.6*sunk;
+ const shoulder=mix(.985+sway-.1*move-.052*shove-.21*sc-.21*lk+.031*watch+.037*pull,.49-low-.034*shoe+.016*breath-.051*shove,archBody)-sunk;
  const hipX=mix(-.032*dir-.041*shoe-.022*shift,.163*dir-.032*shoe,archBody);
  const hipY=mix(-.15,-.46,archBody),chestX=mix(lean,-.068*dir+.041*shoe,archBody);
  const chestY=mix(.05+.05*shove,.14,archBody);
@@ -4759,7 +4980,7 @@ function classicNeighbor(m,mirage){
  const slip=strike?dir*(.012*strike.recoil-.009*clamp((scareTime-.65)*6)):0;
  const hx=mirage?m.side*(.001+.228*m.hide):(chestX+.052*dir*watch-.014*shoe+.018*shift)*(1-sc)*(1-lk)+slip+(look?look.x*dir+.007*shift:0);
  const lowHead=mix(shoulder-.2,shoulder+.18,flat)+.033*watch-.013*breath;
- const hz=mirage?(m.high?1.144:.797):mix(mix(shoulder+.12+.023*watch-.03*shove,lowHead,arch),eyeUp-.009+(strike?.019*strike.recoil:0)+lk*(.012*breath+(look?.z||0)),Math.max(sc,lk));
+ const hz=mirage?(m.high?1.144:.797):mix(mix(shoulder+.12+.023*watch-.03*shove,lowHead,arch),eyeUp-.009+(strike?.019*strike.recoil:0)+lk*(.012*breath+(look?.z||0)),Math.max(sc,lk))-sunk;
  const hy=mirage?.026:mix(.2+move*.044+.035*watch+.016*breath,.36+.019*shoe,archBody)-.037*sc;
  const raise=archBody*Math.min(.49,Math.atan2(eyeUp-hz,Math.max(.44,eyeFwd-hy)));
  const arc=Math.cos(raise),rise=Math.sin(raise);
@@ -4973,8 +5194,8 @@ function render(){
  // Reference horizontal field on a 16:9 display. Keep peripheral vision on wide screens.
  const focal=.5*Math.min(W,H*16/9)/Math.tan(settings.fov*PI/360);
  F=focal*(1-.041*b+.012*panic);
- eye=.884+.018*Math.sin(s*2)*b+settings.motion*.004*Math.sin(t*2.2)+sh*Math.sin(t*29);
- const pitch=P.pitch+Math.sin(t*1.26)*.0025*settings.motion+.0045*b*Math.sin(2*s+.48);
+ eye=.884+.018*Math.sin(s*2)*b+settings.motion*(.004*Math.sin(t*2.2)-.022*jolt*jolt*Math.cos(t*46))+sh*Math.sin(t*29);
+ const pitch=P.pitch+Math.sin(t*1.26)*.0025*settings.motion+.009*jolt*jolt*Math.sin(t*39)*settings.motion+.0045*b*Math.sin(2*s+.48);
  pitchCos=Math.cos(pitch);pitchSin=Math.sin(pitch);horizon=H*.5;
  beam=.51+settings.light*.01;
  shade=trip?.68:1;
@@ -4999,9 +5220,9 @@ function render(){
  list.sort((a,b)=>a.d-b.d);
  if(GPU){GPU.frame(list,t);return}
  for(let h of list)for(let f of h.faces)polygon(f);
- if(foe||departing||apparition){
+ if((foe||departing||apparition)&&!(foe||departing||apparition).unseen){
   let m=foe||departing||apparition;
-  if(lengthTo(m)<13&&los(P.x,P.y,m.x,m.y)){
+  if(lengthTo(m)<13&&(m.peek||los(P.x,P.y,m.x,m.y))){
    faces=[];neighbor(m,m===apparition);for(let f of faces)polygon(f)
   }
  }
@@ -5012,7 +5233,7 @@ function render(){
    glow(x,y,z,.137,[1,.45,.13],172+26*Math.sin(t*3.1+l.id))
   }
  }
- if(unlocked)glow(exitDoor.x,exitDoor.y,1.42,.8,[.32,1,.64],127);
+ if(unlocked)glow(exitDoor.x,exitDoor.y,.05,.8,[1,.68,.34],127);
  ctx.putImageData(frame,0,0);
  ctx.globalCompositeOperation='screen';
  for(let i=0;i<170;i++){
@@ -5043,39 +5264,126 @@ function record(){
   for(let i=0;i<data.length;i++)data[i]=Math.tanh(1.54*data[i]/peak)*1.02;
   bank[id]=data
  }
- for(let i=0;i<6;i++)make('step'+i,.49,()=>{
-  const tile=i>=3,heel=low(tile?390:236),sole=low(127),soft=low(670),edge=low(2760),fric=low(1370);
-  const wood=mode((tile?246:141)+rnd()*24,.059),h=mode((tile?1430:537)+rnd()*127,.028),toe=.089+rnd()*.019;
-  const bits=Array.from({length:11},()=>[.089+.131*random(),.033+.12*random()]);
-  return t=>{
-   let n=rnd(),tread=0;
-   for(let b of bits)tread+=b[1]*exp(-622*abs(t-b[0]));
-   const impact=exp(-52*abs(t-.016))+.47*exp(-42*abs(t-toe)),p=n*impact;
-   const heelHit=heel(p)*1.68+sole(p)*1.4+wood(p)*.27+h(p)*(tile?.23:.061);
-   const suede=soft(n)*.49+(edge(n)-fric(n))*.12;
-   return heelHit+suede*(.37*exp(-37*abs(t-.062))+.69*exp(-33*abs(t-toe-.036)))+n*(tread*.37+(tile?.17:.06)*exp(-125*abs(t-.018)))
+ // ---- Steps. Every step is mixed from layers: the weight, the ringing of the boards, the touch of the sole and the scrape.
+ // Each layer is brought to the same peak first, so the numbers below are what is really heard.
+ function layers(id,d,list){
+  const n=Math.floor(rate*d),sum=new Float32Array(n);
+  for(const [g,start] of list){
+   const f=start(),x=new Float32Array(n);let p=1e-9;for(let i=0;i<n;i++){x[i]=f(i/rate,d);p=Math.max(p,abs(x[i]))}
+   for(let i=0;i<n;i++)sum[i]+=x[i]*g/p
   }
+  make(id,d,()=>{let i=0;return ()=>sum[i++]||0})
+ }
+ const fall=(t,at,k,rise=900)=>{const x=t-at;return x<=0?0:(1-exp(-x*rise))*exp(-x*k)};
+ const ring=(list,spread=.05)=>{const m=list.map(([f,d,g])=>[mode(f*(1+spread*rnd()),d*(1+.15*rnd())),g*(1+.22*rnd())]);return x=>{let v=0;for(const [f,g] of m)v+=f(x)*g;return v}};
+ const band=(a,b)=>{const lo=low(a),lo2=low(a),hi=low(b),hi2=low(b);return x=>{const h=hi2(hi(x)),y=h-lo(h);return y-lo2(y)*.6}};
+ // Rough contact at each moment of the list [time, strength, decay].
+ const hits=(list,rise=1500)=>t=>{let e=0;for(const [a,g,k] of list)e+=g*fall(t,a,k,rise);return e*rnd()};
+ const ticks=(list,w=.0007)=>t=>{let k=0;for(const [a,g] of list)if(t>=a&&t<a+w)k+=g;return k};
+ // Mark's shoes: 0-3 old parquet, 4-7 tiles, 8-11 carpet. Soft soles: the foot is put down, it does not knock.
+ for(let i=0;i<12;i++){
+  const kind=i>>2,rug=kind===2,tile=kind===1,at=.012,toe=at+.1+.016*rnd(),soft=.55+.1*rnd(),two=[[at,1,rug?60:85],[toe,soft,rug?48:66]],slow=rug?170:260;
+  layers('sole'+i,.43,[
+   [rug?.6:tile?.42:.62,()=>{const r=ring([[72,.034,1],[104,.028,.75]],.08),h=hits(two,slow);return t=>r(h(t))}],
+   [rug?.2:tile?.22:.27,()=>{const r=ring(tile?[[205,.013,1],[390,.008,.5]]:[[158,.018,1],[243,.012,.6]],.08),h=hits(two,slow);return t=>r(h(t))}],
+   [rug?.34:tile?.42:.4,()=>{const f=band(rug?170:260,rug?900:tile?2300:1500),h=hits([[at,1,rug?70:95],[toe,soft*.9,rug?55:70]],slow);return t=>f(h(t))}],
+   [rug?.16:tile?.2:.2,()=>{const f=band(rug?320:700,rug?1700:3400),w=low(6);return t=>f(rnd())*(.7+Math.min(.6,abs(w(rnd()))*11))*(fall(t,at+.02,20,60)*.6+fall(t,toe+.026,18,55))}]
+  ])
+ }
+ // His bare feet: a heavy heel, the damp ball of the foot, then the skin peels off the floor.
+ for(let i=0;i<4;i++){
+  const at=.01,ball=at+.052+.012*rnd(),peel=.2+.03*rnd();
+  layers('bare'+i,.56,[
+   [.74,()=>{const r=ring([[61,.08,1],[92,.07,.95],[137,.05,.7]],.08),h=hits([[at,1,74],[ball,.7,60]]);return t=>r(h(t))}],
+   [.5,()=>{const r=ring([[196,.045,1],[318,.03,.7],[540,.016,.4]],.08),h=hits([[at,1,120],[ball,.6,90]]);return t=>r(h(t))}],
+   [.62,()=>{const f=band(240,1500),h=hits([[at,.75,125],[ball,1,82]]);return t=>f(h(t))}],
+   [.2,()=>{const f=band(1100,3800),h=hits([[at,.4,190],[ball,1,95]]);return t=>f(h(t))}],
+   [.09,()=>{const a=mode(1190+90*rnd(),.004),b=mode(2140+160*rnd(),.0028),w=low(24),f=band(700,3000);return t=>{const n=rnd(),k=t>peel&&t<peel+.13&&random()<210/rate?.35+.65*random():0;return a(k)+b(k)*.8+f(n)*fall(t,peel,18,40)*.3*(.2+5*abs(w(n)))}}]
+  ])
+ }
+ // His palm: flesh first, then four nails land one after another.
+ for(let i=0;i<4;i++){
+  let q=.018+.008*random();const nails=Array.from({length:4},()=>[q+=.009+.02*random(),.35+.65*random()]);
+  layers('hand'+i,.36,[
+   [.46,()=>{const r=ring([[104,.045,1],[176,.036,.9],[302,.022,.6]],.09),h=hits([[.008,1,130]]);return t=>r(h(t))}],
+   [.72,()=>{const f=band(340,2500),h=hits([[.008,1,165],[.021,.4,120]]);return t=>f(h(t))}],
+   [.4,()=>{const a=mode(2700+260*rnd(),.0055),b=mode(4300+330*rnd(),.0035),c=mode(820+80*rnd(),.012),k=ticks(nails);return t=>{const x=k(t);return a(x)+b(x)*.7+c(x)*.35}}]
+  ])
+ }
+ // Joints that were not made to bend this way.
+ for(let i=0;i<3;i++){
+  let q=.006;const cracks=Array.from({length:3+(random()*4|0)},(_,j)=>[q+=.012+.062*random()*(j?1:.2),(1-.12*j)*(.45+.55*random())]);
+  layers('bone'+i,.42,[
+   [.7,()=>{const a=mode(1240+190*rnd(),.006),b=mode(2560+300*rnd(),.0036),k=ticks(cracks,.0003);return t=>{const x=k(t)*(1+.5*rnd());return a(x)+b(x)*.9}}],
+   [.38,()=>{const a=mode(430+60*rnd(),.011),b=mode(690+60*rnd(),.008),k=ticks(cracks,.0006);return t=>{const x=k(t);return a(x)+b(x)*.8}}],
+   [.3,()=>{const f=band(1500,6500),h=hits(cracks.map(c=>[c[0],c[1],900]));return t=>f(h(t))}]
+  ])
+ }
+ // Something heavy comes down on the floor, and the dishes answer.
+ {const jingle=Array.from({length:13},()=>[.05+.55*random()**1.6,.2+.8*random()]).map(([a,g])=>[a,g*exp(-3*a)]),two=[[.008,1,46],[.05,.72,40]];
+  layers('land',.95,[
+   [.95,()=>{const r=ring([[49,.14,1],[74,.11,1],[111,.08,.75]],.03),h=hits(two);return t=>r(h(t))}],
+   [.5,()=>{const r=ring([[168,.06,1],[271,.04,.7],[448,.02,.4]],.04),h=hits(two);return t=>r(h(t))}],
+   [.5,()=>{const f=band(220,1900),h=hits([[.008,1,75],[.05,.7,60]]);return t=>f(h(t))}],
+   [.07,()=>{const a=mode(2870,.05),b=mode(3710,.038),c=mode(5150,.026),k=ticks(jingle,.0003);return t=>{const x=k(t);return a(x)+b(x)*.8+c(x)*.5}}]
+  ])}
+ // Cloth over the floor: one long even brush. It never flutters, so it cannot sound like anything else.
+ make('drag',1.05,()=>{
+  const cloth=band(520,2300),dry=band(1800,5200),slow=low(3.2);
+  return (t,D)=>{const u=t/D,n=rnd();return (cloth(n)*.8+dry(n)*.34)*(.72+Math.min(.5,abs(slow(rnd()))*16))*Math.pow(Math.sin(PI*Math.pow(u,.6)),1.6)}
  });
- // Подошва касается пола в два приёма. На ковре почти не слышно носка.
- for(let i=0;i<9;i++)make('sole'+i,.395,()=>{
-  const tile=i>=3&&i<6,rug=i>=6;
-  const pulse=low(rug?145:tile?346:235),floor=low(rug?89:139);
-  const leather=low(rug?510:tile?1630:985),rubber=low(rug?870:tile?3550:2230);
-  const board=mode((tile?224:rug?98:123)+rnd()*12,rug?.064:tile?.079:.102);
-  const heel=mode((tile?975:415)+rnd()*68,tile?.026:.038);
-  const at=.019+.003*rnd(),roll=.091+.013*rnd(),slide=roll+.032+.014*rnd();
-  const press=.38+.075*rnd(),drag=(rug?.062:tile?.095:.087)+.016*rnd();
-  const grain=low(42);
-  const shape=(x,fade,rise)=>x<=0?0:(1-exp(-x*rise))*exp(-x*fade);
-  return t=>{
-   const n=rnd(),m=rnd(),h=shape(t-at,56,340),toe=shape(t-roll,36,146);
-   const force=n*(h+press*toe),body=pulse(force);
-   const impact=1.37*floor(body)+.81*body+.36*board(force);
-   const tip=leather(m),shear=rubber(m)-tip;
-   const slip=drag*(shape(t-slide,31,120)*1.7+shape(t-.006,80,360)*.5)*(.77+2.6*abs(grain(n)));
-   const tap=shape(t-at-.002,173,660)*(tile?.24:rug?.031:.115);
-   return impact+(tip+.34*shear)*slip+tap*(tip+heel(m)*.17)
-  }
+ bank.drag=bank.drag.map(x=>x*.62);
+ // ---- Things that are not there.
+ // A whisper: breath shaped by a mouth that never quite says a word.
+ for(let i=0;i<2;i++)make('whisper'+i,[1.75,2.2][i],()=>{
+  const V=[[640,1150,2500],[340,1950,2700],[480,900,2350],[520,1650,2450],[320,760,2200]],sy=[];let q=.05;
+  while(q<[1.45,1.85][i]){const len=.13+.13*random();sy.push([q,len,V[random()*5|0],random()<.6?random()<.5?1:2:0,.55+.45*random()]);q+=len+.02+(random()<.22?.16:0)}
+  const st=[[0,0],[0,0],[0,0]],hs=band(4200,8200),sh=band(1900,4300),air=band(500,3800);let F=[500,1300,2450];
+  return t=>{let s=null;for(const x of sy)if(t>=x[0])s=x;const n=rnd();if(!s)return 0;
+   const u=(t-s[0])/s[1],g=1-exp(-52/rate);for(let k=0;k<3;k++)F[k]+=(s[2][k]-F[k])*g;
+   const e=u<1.15?s[4]*Math.sin(PI*clamp(u/1.15))**.8:0,x=n*e;let v=0;
+   for(let k=0;k<3;k++){const w=TAU*F[k]/rate,r=exp(-PI*[110,140,210][k]/rate),y=x*(1-r)*1.9+2*r*Math.cos(w)*st[k][0]-r*r*st[k][1];st[k][1]=st[k][0];st[k][0]=y;v+=y*Math.sin(w)*[1,.95,.6][k]}
+   const con=s[3]?exp(-abs(t-s[0]-.022)*66)*s[4]:0;
+   return v*3+air(x)*.22+(s[3]===1?hs(n)*.62:sh(n)*.5)*con}
+ });
+ // Nails drawn slowly along the wallpaper.
+ make('scratch',1.9,()=>{
+  const a=mode(1840,.004),b=mode(3120,.0028),c=mode(760,.007),d=band(1500,5200),w=low(12),S=[[.03,.5],[.62,.42],[1.12,.72]];let ph=0;
+  return t=>{let e=0,u=0;for(const [q,l] of S)if(t>q&&t<q+l){u=(t-q)/l;e=Math.pow(Math.sin(PI*Math.pow(u,.6)),.9)}
+   const n=rnd();ph+=(118+60*u+380*w(n))/rate;let k=0;if(ph>=1){ph-=1;k=.35+.65*random()}
+   return (a(k)+b(k)*.8+c(k)*.8+d(n)*(.1+.35*exp(-ph*5)))*e}
+ });
+ // A cup rolls off somewhere in the kitchen.
+ {const H=[];let q=.01,gap=.24,g=1;while(q<1.02&&gap>.017){H.push([q,g]);q+=gap;gap*=.74+.06*rnd();g*=.74}
+  layers('cup',1.3,[
+   [1,()=>{const r=ring([[1790,.075,1],[2960,.055,.9],[4310,.035,.7],[6100,.02,.4]],.02),k=ticks(H,.0002);return t=>r(k(t))}],
+   [.35,()=>{const r=ring([[190,.03,1],[360,.02,.8],[830,.012,.5]],.02),h=hits(H.map(x=>[x[0],x[1],260]));return t=>r(h(t))}]
+  ])}
+ // Old pipes, or something inside them.
+ make('pipe',3.3,()=>{
+  const r=ring([[139,.24,1],[211,.2,.9],[377,.13,.6],[688,.08,.33],[1240,.04,.14]],.02),w=low(3),n0=low(420);let ph=0;
+  return (t,D)=>{const u=t/D,n=rnd();ph+=(27+15*Math.sin(u*4.4)+9*Math.sin(u*13)+460*w(n))/rate;let k=0;if(ph>=1){ph-=1;k=.5+.5*random()}
+   return (r(k)+n0(n)*.05)*Math.pow(Math.sin(PI*Math.pow(u,.8)),1.6)*(.65+.35*Math.sin(u*17))}
+ });
+ // Pressure in the ears before something happens.
+ make('swell',3.4,()=>{
+  const a=low(74),b=low(74),c=low(190);let p=0,q=0;
+  return (t,D)=>{const u=t/D,n=rnd();p+=TAU*(41+3*u)/rate;q+=TAU*(44.5+5*u)/rate;return (b(a(n))*1.5+c(n)*.12+.34*Math.sin(p)+.28*Math.sin(q))*u*u*(1.15-u)*Math.sqrt(1-u**14)}
+ });
+ // A lamp that is about to give up.
+ make('buzz',.55,()=>{
+  const a=mode(1480,.006),b=mode(3260,.003),l=low(700);let ph=0,g=1;
+  return (t,D)=>{ph+=100/rate;let k=0;if(ph>=1){ph-=1;k=g;if(random()<.3)g=.2+random()}const c=random()<70/rate?random():0;
+   return (a(k)+b(k)*.7+l(k)*.8+b(c)*1.2+a(c))*clamp(t/.02)*clamp((D-t)/.1)}
+ });
+ // Light on his skin: a cry torn on the way in, two throats at once.
+ for(let i=0;i<2;i++)make('scald'+i,[.86,1.02][i],()=>{
+  const f=[mode(640+70*i,.011),mode(1180-90*i,.008),mode(2540,.0055),mode(3600,.004)],g=[mode(410,.014),mode(930,.009)],hs=band(1500,6200),j=low(60),k0=low(17);let p=0,q=.4,A=1,B=1;
+  return (t,D)=>{const u=t/D,n=rnd(),m=rnd(),arc=Math.sin(PI*Math.pow(u,.45));
+   p+=(120+255*arc-110*u+330*j(n)+520*k0(m))/rate;q+=(71+96*arc+210*j(m))/rate;let x=0,y=0;
+   if(p>=1){p-=1;x=A;A=random()<.3*u+.12?.15:.6+.5*random()}if(q>=1){q-=1;y=B;B=.4+.8*random()}
+   const br=hs(n)*(.17+.3*u+1.6*abs(k0(m))),e=clamp(t/.018)*Math.pow(1-u,.75)*(.75+.35*Math.sin(t*61+3*Math.sin(t*19)));
+   const s=x*3.2+n*.1;return Math.tanh((f[0](s)*.8+f[1](s)+f[2](s)*.75+f[3](s)*.4+g[0](y*3)+g[1](y*3)*.8+br)*1.3)*e}
  });
  make('relay',.147,()=>{
   let a=mode(671,.015),b=mode(1963,.011),c=low(910),d=low(3340);
@@ -5090,10 +5398,11 @@ function record(){
   const a=mode(147,.164),b=mode(286,.089),c=mode(636,.058),f=low(2100);
   return t=>{let x=rnd()*exp(-138*t);return (a(x)*1.6+b(x)*.86+c(x)*.33+f(x)*.54)}
  });
- make('lock',.65,()=>{
-  const a=mode(221,.068),b=mode(696,.042),c=mode(2634,.038),h=low(413),l=low(2400),r=low(170);
-  return t=>{let n=rnd(),x=n*(exp(-181*abs(t-.021))+.56*exp(-192*abs(t-.061))+.37*exp(-27*abs(t-.141))+1.17*exp(-124*abs(t-.231))+.36*exp(-174*abs(t-.271)));
-   return a(x)*.57+b(x)*.38+c(x)*.24+h(x)*1.81+l(x)*.53+r(x)*1.12}
+ // An ordinary door lock: the key gives, the bolt goes over. Click, clack.
+ make('lock',.4,()=>{
+  const m=[[1480,.011,.8],[2390,.0095,1],[3720,.007,.8],[5350,.004,.55]].map(([f,k,g])=>[mode(f,k),g]),d=mode(172,.026),e=mode(318,.017),f=band(1500,6500);
+  const at=[[.012,.3],[.062,.55],[.071,.3],[.186,1],[.194,.5]],tk=ticks(at,.0005),h=hits(at.map(([a,g])=>[a,g,420])),b=ticks([[.062,.4],[.186,1]],.0016);
+  return t=>{const x=tk(t),y=b(t);let v=f(h(t))*.9;for(const [q,g] of m)v+=q(x)*g*2.4;return v+d(y)*.42+e(y)*.42}
  });
  make('trip',.96,()=>{
   const a=mode(81,.33),b=mode(256,.21),c=mode(1223,.095),h=low(360);
@@ -5103,67 +5412,21 @@ function record(){
  make('spark',.335,()=>{let gate=0,l=low(4100);return t=>{
   if(random()<29/rate)gate=.36+random()*.64;gate*=exp(-329/rate);return (gate+.09)*l(rnd())*exp(-5*t)
  }});
- // Рывки подошвы и волочение ткани. Вторая стопа приходит чуть позже.
- make('limp',.58,()=>{
-  const thud=low(175),hollow=mode(159,.074),skin=low(510),rub=low(1325),floor=low(224);
-  return t=>{let n=rnd(),p=n*(exp(-44*abs(t-.029))+.43*exp(-66*abs(t-.079)));
-   return thud(p)*2.64+hollow(p)*.31+skin(p)*.51+(floor(n)*.53+rub(n)*.157)*exp(-31*abs(t-.174))}
- });
- make('drag',.91,()=>{
-  const damp=low(1150),a=mode(244,.051),b=mode(983,.026);let impulse=0;
-  return t=>{let n=rnd();if(random()<61/rate)impulse=random();impulse*=exp(-206/rate);
-   let v=damp(n)*(.41+impulse);
-   return (v+a(v)*.53+b(n*impulse)*.5)*clamp(t/.065)*(exp(-8*abs(t-.195))+.38*exp(-19*abs(t-.51)))}
- });
  // Неровный влажный вдох, сглатывание и застрявший в горле воздух.
+ // His voice is only air: a dry rasp drawn through the teeth, and now and then a small click deep in the neck.
  for(let i=0;i<3;i++)make('throat'+i,[1.46,1.68,1.12][i],()=>{
-  const chest=low(232),lips=low(1765),air=low(2930),h=low(764),larynx=mode(336+i*42,.026),mouth=mode(938-i*159,.017),cavity=mode(1920,.012);
-  const rasp=low(49),fizz=low(264),top=low(2190);
-  let tick=0,next=.034,w=0,release=0,pulse=0,f=0;const glottis=mode(153+i*27,.052);
+  const air=band(620+i*70,3300),teeth=band(2600,6800),a=mode(840+i*60,.0034),b=mode(1490-i*90,.0028),c=mode(2720,.002),slow=low(2.6),k1=mode(1320+i*150,.007),k2=mode(2480,.004);
+  const clicks=Array.from({length:[5,7,3][i]},()=>[.12+random()*([1.46,1.68,1.12][i]-.4),.25+.5*random()]),tk=ticks(clicks,.0006);
   return (t,d)=>{
-   const u=t/d,n=rnd(),r=rasp(n);
-   if(t>next){
-    next=t+.011+random()*.057;
-    w=.29+random()*.69;
-    tick=random()<.48?.49:0
-   }
-   if(t>release){release=t+.016+random()*.012;pulse=random()*.845}
-   w*=exp(-110/rate);pulse*=exp(-116/rate);tick*=exp(-490/rate);
-   const film=top(n)*tick,airflow=(air(n)-lips(n))*.67+(h(n)-fizz(n))*.59;
-   const choke=(.22+Math.min(.84,abs(r)*5.31)+w+pulse);
-   let b=airflow*choke;
-   const coarse=chest(n)*(.32+1.5*pulse+.9*w);
-   const wet=film*.341+cavity(film)*.54;
-   f+=(39+21*u+67*r)/rate;
-   const gravel=glottis(f>1?n:.04*n);if(f>1)f-=1;
-   const voice=larynx(coarse)*.4+mouth(b)*.24+b*.26+coarse*.61+wet+gravel*.49;
+   const u=t/d,n=rnd(),x=tk(t);
    const env=i===0?exp(-6*abs(u-.27))+.49*exp(-11*abs(u-.69)):i===1?exp(-7*abs(u-.23))+.79*exp(-9*abs(u-.56)):exp(-6*abs(u-.47));
-   return voice*env*clamp(t/.09)*clamp((d-t)/.21)
+   return ((air(n)*.6+teeth(n)*.2+a(n)*.07+b(n)*.07+c(n)*.045)*(.75+Math.min(.4,abs(slow(rnd()))*15))*env+(k1(x)+k2(x)*.6)*.34)*clamp(t/.09)*clamp((d-t)/.21)
   }
  });
+ // The grab: cloth, a dull blow, a sharp breath.
  make('catch',.89,()=>{
-  const a=mode(116,.17),b=mode(452,.077),c=mode(886,.059),m=low(1400);let p=0,thump=0;
-  return t=>{let n=rnd();p+=(56+37*exp(-4*t)+rnd()*41)/rate;
-   if(p>=1){p-=1;thump=.24+random()*.76}thump*=exp(-232/rate);
-   let y=m(n)*(.51+1.27*thump),x=y+.34*n*exp(-45*t);
-   return Math.tanh((a(x)*.82+b(y)*.53+c(x)*.38)*2.1)*clamp((.88-t)/.57)*clamp(t/.027)}
- });
- // The pair of impacts follows the actual stride. A low floor resonance, a
- // smaller contact, then the heel skids free. No continuous chase track.
- for(let i=0;i<4;i++)make('pursuit'+i,.374,()=>{
-  const left=i%2,weight=low(174+18*left),heel=low(512),smack=low(1720),grip=low(3590);
-  const timber=mode(112+22*left+rnd()*8,.171),post=mode(228+31*rnd(),.078);
-  const scuff=low(1240),joint=mode(812+90*rnd(),.034),bone=mode(1470+202*rnd(),.021);
-  const bite=.034+.026*left+.007*rnd(),scrub=bite+.041+.009*rnd();
-  const grains=low(65),shut=left?.67:.33;
-  return t=>{
-   const x=rnd(),y=rnd(),a=exp(-abs(t-.016)*74),b=exp(-abs(t-bite)*118);
-   const floor=x*(a+shut*b),toes=y*(.52*a+.85*b);
-   const thump=1.83*weight(floor)+.74*heel(floor)+1.17*timber(floor)+.41*post(floor);
-   const pad=.41*smack(toes)+.08*toes+.24*joint(toes)+.09*bone(toes);
-   const scrape=(grip(y)-scuff(y))*(.34+1.8*abs(grains(x)))*exp(-32*abs(t-scrub));
-   return thump+pad+scrape*(left?.24:.14)
-  }
+  const a=mode(96,.05),b=mode(210,.03),air=band(480,3600),slow=low(5);
+  return t=>{const n=rnd();return (a(n*exp(-60*t))*1.5+b(n*exp(-80*t))*.9+air(n)*(exp(-9*t)+.45*exp(-7*abs(t-.3)))*(.8+Math.min(.4,abs(slow(rnd()))*12)))*clamp((.88-t)/.4)*clamp(t/.006)}
  });
  // Irregular glottal bursts excite two vocal tracts. The second splits away
  // from the first at the peak and cracks into a short, unvoiced release.
@@ -5226,26 +5489,36 @@ function record(){
    return 1.79*air(x)+1.32*frame(x)+.68*door(x)+.35*jaw(y)+.37*edge(y)
   }
  });
- // A short, dry strike followed by fingertips on the parquet.
- for(let i=0;i<2;i++)make('palm'+i,.213,()=>{
-  const pad=low(610),floor=mode(248+i*57,.075),wood=mode(784+i*121,.04);
-  const skin=low(1960),click=low(3710),knuckle=mode(2014-i*124,.015);
-  const a=.027+.005*i,b=.044+.009*i;
-  return t=>{
-   const n=rnd(),x=n*exp(-88*abs(t-.012));
-   const fingers=rnd()*(.58*exp(-266*abs(t-a))+.33*exp(-291*abs(t-b)));
-   return .87*pad(x)+.48*floor(x)+.54*skin(x)+.23*wood(x)+.44*click(fingers)+.33*knuckle(fingers)
+ // ---- Dry wood. Two surfaces stick, then let go: a run of separate cracks, never an even tone.
+ // speed: [moment, slips a second] from start to end; 0 is a pause. A longer stop gives a louder crack.
+ function slips(speed,from,to){
+  const list=[];let t=from,wait=0;
+  const at=x=>{for(let i=1;i<speed.length;i++)if(x<speed[i][0]){const [a,f]=speed[i-1],[b,g]=speed[i];return f+(g-f)*(x-a)/(b-a)}return 0};
+  while(t<to){const f=at(t);if(f<2){t+=.01;wait+=.01;continue}
+   const gap=(.68+.72*random()**1.3)/f;t+=gap;wait+=gap;
+   list.push([t,Math.min(1,Math.pow(wait*34,.5))*(.42+.58*random()**1.4),random()]);wait=0}
+  return list
+ }
+ // Every crack rings another mix of many short unrelated tones: a plank, not a throat.
+ function wood(id,d,list,tones,body,o={}){
+  const M=tones.map(([a,b,n,k,g])=>Array.from({length:n},()=>[a*Math.pow(b/a,random()),k*(.6+.8*random()),g*(.4+.6*random())])).flat();
+  const n=Math.floor(rate*d),sum=new Float32Array(n);
+  for(const [f,k,g] of M){
+   const y=mode(f,k),seed=random()*9;let j=0;
+   for(let i=0;i<n;i++){const t=i/rate;let x=0;while(j<list.length&&list[j][0]<=t){const h=list[j++],q=Math.sin(h[2]*37+seed*5);x+=h[1]*q*q*q*(1+.4*(h[2]-.5))}sum[i]+=y(x)*g*3.4}
   }
- });
- // A dry hinge: the pin sticks and slips, and each slip rings the door.
- for(let i=0;i<2;i++)make('creak'+i,[.74,.98][i],()=>{
-  const a=mode(412+i*67,.034),b=mode(948-i*121,.024),c=mode(1870+i*230,.013),d=mode(3120,.008),air=low(1500);let ph=0,amp=1;
-  return (t,D)=>{
-   const u=t/D,f=[58+70*Math.sin(u*2.7)+34*u,92-46*u+26*Math.sin(u*7.4)][i]*(1+.13*rnd());ph+=Math.max(17,f)/rate;let hit=0;
-   if(ph>=1){ph-=1;amp=.55+.45*random();hit=amp}
-   const x=hit*9+rnd()*.035;return (a(x)*.75+b(x)+c(x)*.72+d(x)*.35+air(x)*.12)*Math.sin(PI*Math.pow(u,.7))*(.74+.26*Math.sin(u*23+i))
-  }
- });
+  const f=band(o.lo||1400,o.hi||6800),th=ring(body,.06);let j=0,e=0,b=0;
+  for(let i=0;i<n;i++){const t=i/rate;let x=0;while(j<list.length&&list[j][0]<=t){const h=list[j++];e=Math.max(e,h[1]);x+=h[1]}
+   e*=1-430/rate;b+=(x*1-b)*.09;sum[i]+=f(rnd())*(e*(o.air??.5)+Math.min(1,e*9)*(o.rub||0))+th(b)*(o.body??1)}
+  make(id,d,()=>{let i=0;return ()=>sum[i++]||0})
+ }
+ // The wardrobe door: the hinge catches, grinds along, stops, and gives a little more.
+ [[1.05,[[0,24],[.12,44],[.4,86],[.55,70],[.63,30],[.66,0],[.75,0],[.76,48],[.86,62],[.95,20]]],
+  [1.3,[[0,52],[.15,78],[.25,34],[.27,0],[.37,0],[.38,28],[.62,58],[.88,97],[1.02,60],[1.18,16]]]].forEach(([d,speed],i)=>
+  wood('creak'+i,d,slips(speed,.012,d-.1),[[340,900,8,.019,.9],[900,2300,11,.011,1],[2300,5200,8,.006,.6]],[[118,.04,1],[187,.03,.8],[264,.022,.55]],{air:.5,body:.32,rub:.05}));
+ // A parquet block shifts under the foot: a short dry grind and the hollow under the floor.
+ [[.34,[[0,60],[.1,88],[.22,22]]],[.44,[[0,38],[.06,0],[.14,0],[.15,84],[.33,30]]],[.5,[[0,40],[.2,70],[.4,18]]],[.3,[[0,95],[.08,55],[.19,20]]]].forEach(([d,speed],i)=>
+  wood('board'+i,d,slips(speed,.008,d-.08),[[230,640,7,.022,1],[640,1700,9,.012,.85],[1700,3900,6,.005,.45]],[[92,.05,1],[146,.04,.9],[221,.028,.6]],{air:.36,body:.5,lo:1000,hi:4600,rub:.035}));
  // Slow hoarse breathing right behind the door: air first, then a rattling way out.
  make('breathIn',1.3,()=>{
   const lo=low(560),hi=low(3100),a=mode(820,.0032),b=mode(1720,.0022),c=mode(2900,.0016),f=low(17),g=low(5);
@@ -5253,11 +5526,9 @@ function record(){
    return (air*.62+a(n)*.05*(1-u)+b(n)*.07+c(n)*.035*u)*flut*Math.pow(Math.sin(PI*Math.pow(u,.74)),1.25)*(.5+.5*u)}
  });
  make('breathOut',1.95,()=>{
-  const lo=low(260),hi=low(1900),a=mode(430,.0052),b=mode(960,.0034),v=mode(148,.016),v2=mode(415,.011),f=low(12),wet=mode(1450,.004);let ph=0,tick=0;
-  return (t,D)=>{const u=t/D,n=rnd(),air=hi(n)-lo(n);ph+=(31-9*u+26*f(n))/rate;let hit=0;if(ph>=1){ph-=1;hit=.5+.5*random()}
-   if(random()<9/rate)tick=.6+.4*random();else tick=0;
-   const env=Math.pow(Math.min(1,u/.13),1.4)*Math.pow(1-u,1.15)*(1+.16*Math.sin(t*29+2*Math.sin(t*7)));
-   return (air*.7+a(n)*.09+b(n)*.06+(v(hit)*1.5+v2(hit)*.95)*(.35+.65*u)+wet(tick)*.5)*env}
+  const lo=low(420),hi=low(2300),a=mode(640,.0046),b=mode(1180,.0034),c=mode(2300,.002),slow=low(3);
+  return (t,D)=>{const u=t/D,n=rnd(),air=hi(n)-lo(n);
+   return (air*.7+a(n)*.05+b(n)*.06+c(n)*.03)*(.82+Math.min(.35,abs(slow(rnd()))*13))*Math.pow(Math.min(1,u/.13),1.4)*Math.pow(1-u,1.15)}
  });
  make('heart',.52,()=>{
   const a=mode(53,.07),b=mode(82,.045),l=low(150);
@@ -5297,17 +5568,12 @@ function soundInit(){
   }catch(e){}
   submix=gainNode(1,out);
   try{
-   let send=ac.createGain();
-   for(const [t,v] of [[.028,.43],[.059,.24],[.108,.13],[.169,.063]]){
-    const tap=ac.createDelay(.3);tap.delayTime.value=t;
-    send.connect(tap);tap.connect(gainNode(v,submix))
-   }
-   roomFx=send
-  }catch(e){roomFx=null}
+   buildRooms()
+  }catch(e){roomFx=hallFx=null}
   audioError=false
  }catch(e){
   try{ac?.close()?.catch(()=>{})}catch(_){}
-  ac=master=submix=roomFx=null;
+  ac=master=submix=roomFx=hallFx=null;
   if(typeof Audio==='function'){legacy=true;if(!raw){SR=24000;raw=record()}}
   else audioError=true
  }
@@ -5328,7 +5594,7 @@ function fallbackPlay(key,v,rate,delay){
  fallbackVoices.add(el);el.onended=el.onerror=()=>fallbackVoices.delete(el);
  el.play()?.then(()=>audioError=false).catch(()=>{audioError=true;fallbackVoices.delete(el)})
 }
-function play(key,v=.3,p=0,rate=1,wet=.24,delay=0,lp=14000,track=null){
+function play(key,v=.3,p=0,rate=1,wet=.24,delay=0,lp=14000,track=null,hall=0){
  if(legacy)return fallbackPlay(key,v,rate,delay);
  if(!ac||!samples[key])return;
  if(ac.state==='suspended'||ac.state==='interrupted')unlockSound();
@@ -5342,9 +5608,10 @@ function play(key,v=.3,p=0,rate=1,wet=.24,delay=0,lp=14000,track=null){
   tail.connect(g);tail=g;
   try{pan=ac.createStereoPanner();pan.pan.value=clamp(p,-1,1);g.connect(pan);tail=pan}catch(e){pan=null}
   tail.connect(submix);
-  if(wet&&roomFx)try{tail.connect(gainNode(wet,roomFx))}catch(e){}
-  const voice={src,g,pan,filter,track,tail,v};sources.add(voice);
-  src.onended=()=>{sources.delete(voice);src.disconnect();tail.disconnect()};
+  const sends=[];if(wet&&roomFx)try{const s=gainNode(wet,roomFx);tail.connect(s);sends.push(s)}catch(e){}
+  if(hall&&hallFx)try{const s=gainNode(hall,hallFx);tail.connect(s);sends.push(s)}catch(e){}
+  const voice={src,g,pan,filter,track,tail,v,bright:lp>7000?2.4:1};sources.add(voice);
+  src.onended=()=>{sources.delete(voice);src.disconnect();tail.disconnect();for(const s of sends)s.disconnect()};
   src.start(ac.currentTime+delay);return voice
  }catch(e){fallbackPlay(key,v,rate,delay)}
 }
@@ -5355,44 +5622,165 @@ function clearAudio(){
  soundTime={throat:.24,last:-1,step:0,shoe:0};mixAudio(1,.014)
 }
 function sideOf(o){return Math.sin(Math.atan2(o.y-P.y,o.x-P.x)-P.a)}
+// ---- Rooms. Two reverbs: the room Mark stands in, and the rest of the flat behind walls.
+let hallFx=null;
+function impulse(sec,bright,dark,early){
+ const n=Math.floor(ac.sampleRate*sec),b=ac.createBuffer(2,n,ac.sampleRate),r=mulberry(47);
+ for(let c=0;c<2;c++){
+  const d=b.getChannelData(c);let v=0,w=0;
+  for(let i=0;i<n;i++){const t=i/n,a=1-Math.exp(-TAU*mix(bright,dark,Math.sqrt(t))/ac.sampleRate);v+=a*(r()*2-1-v);w+=a*(v-w);d[i]=w*Math.exp(-6.2*t)*Math.min(1,i/(ac.sampleRate*.004))}
+  let q=0;for(let i=0;i<n;i++)q+=d[i]*d[i];q=1/Math.sqrt(q);for(let i=0;i<n;i++)d[i]*=q*.8;
+  for(const [t,g] of early)d[Math.min(n-1,Math.floor(ac.sampleRate*(t+(c?.0017:0))))]+=g*(c?.93:1)
+ }
+ return b
+}
+function buildRooms(){
+ const make=(...a)=>{const c=ac.createConvolver();c.normalize=false;c.buffer=impulse(...a);c.connect(submix);return gainNode(1,c)};
+ roomFx=make(.62,5200,900,[[.0071,.3],[.0123,-.24],[.0194,.2],[.0287,.15],[.041,-.1]]);
+ hallFx=make(2.1,2100,320,[[.023,.16],[.047,-.12],[.081,.09]])
+}
+const onTile=(x,y)=>{const r=rooms[roomOf[idx(x,y)]];return !!r&&(r.theme===2||r.theme===4)};
+// How a sound made at a point of the flat reaches Mark: side, distance, walls, and whether it is behind him.
+function hear(o,up=false){
+ const d=Math.hypot(o.x-P.x,o.y-P.y),a=Math.atan2(o.y-P.y,o.x-P.x)-P.a,open=los(P.x,P.y,o.x,o.y),back=Math.max(0,-Math.cos(a));
+ return {d,open,p:Math.sin(a)*clamp(d/.7)*.92,lp:(open?mix(5200,2100,clamp(d/9)):mix(1350,680,clamp((d-1)/8)))*(1-.34*back)*(up?.72:1),
+  gain:(open?1:.62)/(1+.16*d+.012*d*d),room:open?mix(.12,.42,clamp(d/8)):.12,hall:open?.04+.03*d:mix(.3,.62,clamp(d/9))}
+}
+function sound(key,v,o,rate=1,delay=0,track=null){const h=hear(o,o.up);return play(key,v*h.gain,h.p,rate,h.room,delay,h.lp,track,h.hall)}
+const him=()=>settings.pursuit*.01;
 function shoe(run=false,tile=false,rug=false,preview=false){
  if(!settings.steps)return;
- const alt=soundTime.shoe=(soundTime.shoe||0)^1;
- const base=rug?6:tile?3:0;
- const i=preview?1:((soundTime.tread??0)+1+(Math.random()*2|0))%3;
- soundTime.tread=i;
- const vol=(run?.57:.405)*(rug?.64:tile?.9:1)*settings.steps*.01*(preview?1:range(.91,1.04));
- play('sole'+(base+i),vol,preview?.52:alt?-.088:.088,(preview?1:range(.953,1.038))*(run?1.12:1),tile?.27:rug?.046:.135,preview?.42:0,tile?4950:rug?1260:3280)
+ const alt=soundTime.shoe=(soundTime.shoe||0)^1,base=rug?8:tile?4:0,g=settings.steps*.01;
+ const i=preview?1:((soundTime.tread??0)+1+(Math.random()*3|0))%4;soundTime.tread=i;
+ const vol=(run?.46:.31)*(rug?.85:tile?.66:1)*g*(preview?1:range(.86,1.05));
+ play('sole'+(base+i),vol,preview?.52:alt?-.1:.1,(preview?1:range(.95,1.05))*(run?1.09:1),rug?.07:tile?.3:.17,preview?.42:0,(tile?3300:rug?1300:2500)*(run?1.12:1),null,preview?0:.05);
+ // The old floor complains now and then, more often when Mark runs.
+ if(!preview&&!tile&&Math.random()<(run?.13:.08)*(rug?.4:1))play('board'+(Math.random()*4|0),range(.05,.12)*g*2,alt?-.16:.16,range(.9,1.12),.2,range(.02,.09),4200)
 }
 function floorGain(m,clear){
  const d=lengthTo(m),loud=clamp(1-d/10);
  if(m.retiring){
-  const trail=1/(1+.177*m.walkedBack+.009*m.walkedBack*m.walkedBack);
-  return (.51+.43*loud)*trail*(clear?1:.44)*(1-(m.fade||0))
+  const trail=1/(1+.12*m.walkedBack+.006*m.walkedBack*m.walkedBack);
+  return (.5+.43*loud)*trail*(clear?1:.5)*(1-(m.fade||0))
  }
- return (.39+.53*loud)*(clear?1:.57)
+ return (.34+.6*loud*loud+.06*loud)*(clear?1:.57)
 }
 function mimicStep(m,clear,hand=false){
- const gain=settings.pursuit*.01;
- if(!gain)return;
- const alt=m.foot=(m.foot||0)^1,p=sideOf(m),rush=m.pounce>0;
- const loud=clamp(1-lengthTo(m)/10),back=m.retiring;
- const base=gain*(hand?.52:rush?1.11:back?.95:.94)*(m.arch>.65&&!back?.84:1);
- const v=base*floorGain(m,clear);
- const index=alt+2*(Math.random()<.5?0:1);
- const rate=hand?range(.92,1.07):(alt?.87:1)*range(.94,1.045)*(back?.96:1);
- const name=hand?'palm'+(m.contact>>1&1):'pursuit'+index;
- const hit=play(name,v,p*.89,rate,back?.49:clear?.32:.4,0,clear?2600+3100*loud:692,m);
+ const gain=him();if(!gain)return;
+ const alt=m.foot=(m.foot||0)^1,rush=m.pounce>0||m.lit?.step==='rush'||m.fleeing&&m.bridge,up=(m.climb||0)>.5,crawl=m.arch>.67,tile=onTile(m.x,m.y)&&!up;
+ const h=hear(m,up),base=gain*(hand?.6:crawl?.74:.86)*(rush?1.16:1)*(up?.72:1),v=base*floorGain(m,clear);
+ const rate=(hand?range(.9,1.1):crawl?range(.98,1.14):range(.82,.92))*(tile?1.1:1)*(alt?.96:1);
+ if(!m.bridge&&(m.arch||0)<.3&&!up){if(!hand&&(m.brush=(m.brush||0)+1)%2)play('drag',v*.5,h.p,range(.92,1.06),h.room+.08,0,h.lp*.8,m,h.hall+.08);return}
+ const hit=play((hand||up?'hand':'bare')+(Math.random()*4|0),v,h.p,rate,h.room+.05,0,h.lp*(tile?1.25:1),m,h.hall);
  if(hit)hit.footGain=base;
- if(!hand&&!alt&&Math.random()<(rush?.75:.33))play('drag',v*.39,p*.85,range(.88,1.15),.32,.043,clear?2240:513,m)
+ if(Math.random()<(up?.4:crawl?.16:.05))play('bone'+(Math.random()*3|0),v*.42,h.p,range(.8,1.15),h.room,range(.03,.1),h.lp*1.1,m,h.hall);
+ if(!tile&&!up&&Math.random()<(crawl?.1:.3))play('board'+(Math.random()*4|0),v*(crawl?.26:.36),h.p,range(.84,1.02),h.room,range(.04,.12),h.lp*.8,m,h.hall);
+ // On his feet he pulls one leg after him.
+ if(!hand&&!alt&&!up&&Math.random()<(crawl?.12:.6))play('drag',v*.22,h.p,range(.82,1.12),h.room,.11,h.lp*.8,m,h.hall)
+}
+function landing(m){
+ const near=clamp(1-lengthTo(m)/7),h=hear(m);jolt=Math.max(jolt,near*(m.visible?1:.4));
+ play('land',him()*.95*floorGain(m,m.visible),h.p,range(.92,1.08),h.room,0,h.lp,m,h.hall);
+ if(near>.35)crackle(m,.4)
+}
+function crackle(m,v){const h=hear(m);play('bone'+(Math.random()*3|0),v*.6*him()*h.gain,h.p,range(.75,1.05),h.room,0,h.lp*1.2,m,h.hall)}
+function throatNear(m){const h=hear(m);play('throat1',.42*him()*h.gain,h.p,.78,h.room,.1,h.lp,m,h.hall)}
+function rushSound(m){
+ const h=hear(m);soundTime.throat=1.6;
+ play('breathIn',.75*h.gain*him(),h.p,1.75,.2,0,h.lp*1.2,m,h.hall);play('bone1',.5*h.gain*him(),h.p,.9,.2,.05,h.lp,m)
+}
+function neckBreath(m,t){
+ // Right at the ear, on the side he stands. No echo: that is how close he is.
+ const p=clamp(sideOf(m)*.6+m.lean*.45,-.85,.85),o=m.exhale=!m.exhale,v=Math.max(.3,him())*(.55+.16*t);
+ play(o?'breathOut':'breathIn',v,p,o?1.55:1.45,.03,0,5600,m);if(t>.6)play('throat'+(o?2:0),v*.55,p,range(.86,1),.04,.1,3600,m)
+}
+function cry(m,n){
+ const h=hear(m),g=Math.max(.25,settings.scare*.01);soundTime.throat=2.4;
+ play('scald'+(n%2),.56*g,h.p*.8,n>1?range(.86,.95):range(.95,1.06),.26,0,7600,m,.16);play('buzz',.26,h.p*.5,1,.2,0,6000);
+ play('drag',.4*g,h.p*.8,1.3,.25,.1,3200,m)
+}
+function runAway(m){for(let i=0;i<6;i++)play((i%2?'hand':'bare')+(i%4),him()*.4/(1+i*.45),sideOf(m)*.8,range(.95,1.12),.2,.12+i*.13,1500-170*i,null,.4)}
+
+// ---- The flat is not empty. Now and then something is heard that cannot be found.
+let haunt=null;
+function hauntReset(){haunt={wait:range(15,24),q:[],past:[],walk:0,calm:0,echo:range(14,30),from:0}}
+const later=(t,f)=>haunt.q.push({t,f});
+const unseenCells=(a,b)=>{const o=[];for(let i=0;i<map.length;i++){if(map[i]||solid[i])continue;const x=i%MW+.5,y=(i/MW|0)+.5,d=Math.hypot(x-P.x,y-P.y);if(d>=a&&d<=b&&!los(P.x,P.y,x,y))o.push({x,y,i})}return o};
+const one=a=>a[Math.random()*a.length|0];
+const vol=()=>settings.haunt*.0042;
+const HAUNTS={
+ // Bare feet run past in the next room, and stop.
+ runner(){
+  const from=one(unseenCells(2.5,6.5));if(!from)return false;
+  const f=new Int16Array(map.length);bfs(from.i,f);
+  const far=unseenCells(2.5,9).filter(c=>f[c.i]>=4&&f[c.i]<=8);if(!far.length)return false;
+  let c=one(far).i;const way=[c];while(f[c]>0){for(const k of [c-1,c+1,c-MW,c+MW])if(f[k]>=0&&f[k]<f[c]){c=k;break}way.push(c)}
+  const n=Math.round(way.length*1.55),gap=range(.165,.205);let t=0;
+  for(let i=0;i<n;i++){const u=i/n*(way.length-1),a=way[u|0],b=way[Math.min(way.length-1,(u|0)+1)],k=u%1,o={x:mix(a%MW,b%MW,k)+.5,y:mix(a/MW|0,b/MW|0,k)+.5};
+   later(t,()=>sound('bare'+(Math.random()*4|0),.95*vol()*range(.8,1),o,range(1.22,1.38)));if(Math.random()<.16)later(t+.05,()=>sound('board'+(Math.random()*4|0),.4*vol(),o,1.1));t+=gap*range(.9,1.1)}
+  const e=way.at(-1),end={x:e%MW+.5,y:(e/MW|0)+.5},r=Math.random();
+  if(r<.4)later(t+.12,()=>sound('slam',.8*vol(),end,.9));else if(r<.65)later(t+.9,()=>sound('board2',.55*vol(),end,.92));
+  return true
+ },
+ // Somebody breathes behind the shoulder for a few seconds. Turn round and it stops.
+ breath(){
+  if(lightAt(P.x,P.y)>.3)return false;
+  const side=Math.random()<.5?1:-1,at=P.a+PI-side*.75;haunt.from=P.a;let t=0,k=0;
+  for(let i=0;i<range(5,7.9)-1|0;i++){const o=i%2===1,g=[.27,.4,.5,.54,.5,.4,.32][i];
+   later(t,()=>{if(Math.cos(P.a-haunt.from)<.1)return;k=Math.sin(at-P.a);play(o?'breathOut':'breathIn',g*vol(),clamp(k*1.1,-.9,.9),o?1.18:1.24,.03,0,4300)});t+=o?1.72:1.1}
+  return true
+ },
+ whisper(){
+  if(lightAt(P.x,P.y)>.4)return false;
+  const s=Math.random()<.5?1:-1;play('whisper'+(Math.random()*2|0),.23*vol(),s*.88,range(.92,1.05),.05,0,6200);
+  if(Math.random()<.5)later(range(2,2.7),()=>play('whisper'+(Math.random()*2|0),.17*vol(),-s*.88,range(.86,.96),.1,0,4200));return true
+ },
+ // Slow steps on the floor above. They stop right over Mark.
+ above(){
+  const a=Math.random()*TAU,n=6+(Math.random()*3|0);let t=0;
+  for(let i=0;i<n;i++){const d=3.4*(1-i/(n-1)),x=P.x+Math.cos(a)*d,y=P.y+Math.sin(a)*d;later(t,()=>{const p=Math.sin(Math.atan2(y-P.y,x-P.x)-P.a)*clamp(d/2);play('bare'+(i%4),(.3+.26*i/n)*vol(),p*.8,range(.76,.84),.2,0,640,null,.4);if(i%2)play('board'+(i%4),.12*vol(),p*.8,.9,.1,.12,700,null,.3)});t+=range(.62,.78)}
+  later(t+range(.8,1.5),()=>play('drag',.27*vol(),0,.95,.2,0,520,null,.4));return true
+ },
+ scratch(){const w=wallAt(P.x+Math.cos(P.a+PI)*1.1,P.y+Math.sin(P.a+PI)*1.1)||wallAt(P.x,P.y);if(!w)return false;const s=Math.sin(Math.atan2(-w.wn[1],-w.wn[0])-P.a);play('scratch',.25*vol(),s*.85,range(.8,.95),.14,0,2500,null,.12);return true},
+ cup(){const o=one(unseenCells(3,9));if(!o)return false;sound('cup',1.1*vol(),o,range(.88,1.02));if(Math.random()<.5)later(1.7,()=>sound('bare1',.8*vol(),o,.86));return true},
+ door(){const d=rooms.flatMap(r=>r.doors).filter(o=>lengthTo(o)>3&&lengthTo(o)<9&&!los(P.x,P.y,o.x,o.y));const o=one(d);if(!o)return false;sound('creak'+(Math.random()*2|0),1.1*vol(),o,range(.86,.98));later(range(1.7,2.4),()=>sound(Math.random()<.5?'slam':'lock',.75*vol(),o,.85));return true},
+ pipe(){const o=one(unseenCells(3,8));if(!o)return false;sound('pipe',.55*vol(),o,range(.85,1.05));return true},
+ dragging(){const o=one(unseenCells(3,7));if(!o)return false;let t=0;for(let i=0;i<3;i++){later(t,()=>sound('drag',1.15*vol(),o,range(.6,.72)));later(t+.95,()=>sound('bare2',.9*vol(),o,.8));t+=range(1.45,1.8)}return true}
+};
+const HAUNT_ORDER=[['runner',1.5,0],['breath',1.25,.22],['whisper',.8,.3],['above',1,0],['scratch',.8,.25],['cup',.7,0],['door',.9,0],['pipe',.6,0],['dragging',.8,.15]];
+function hauntTick(dt,move){
+ const h=haunt;if(!h)return;
+ if(foe||departing||caught||trip||hide?.phase==='listen'){h.q.length=0;h.calm=0;h.walk=0;h.wait=Math.max(h.wait,range(7,12));return}
+ for(let i=h.q.length;i--;)if((h.q[i].t-=dt)<=0)h.q.splice(i,1)[0].f();
+ if(!vol())return;
+ // Mark stops, and one more step comes a moment later.
+ h.echo-=dt;
+ if(move>.002){h.walk+=move;h.calm=0}
+ else if((h.calm+=dt)>.2){
+  if(h.walk>2.6&&h.echo<=0&&dread>.2&&!h.q.length&&!hide&&settings.steps&&Math.random()<.55){
+   h.echo=range(38,75);h.wait=Math.max(h.wait,9);const a=P.a+PI+range(-.5,.5),n=Math.random()<.6?1:2;
+   for(let i=0;i<n;i++){const r=1.9-.55*i,o={x:P.x+Math.cos(a)*r,y:P.y+Math.sin(a)*r};later(.12+i*.52,()=>{const p=sideOf(o);play('sole'+(i+1),.62*vol(),p*.6,.93,.3,0,2300,null,.12);play('board'+i,.14*vol(),p*.6,.95,.3,.06,1800,null,.1)})}
+  }
+  h.walk=0
+ }
+ if(elapsed<9||grace>0||mapOpen||h.q.length)return;
+ h.wait-=dt*(.62+.75*dread+.03*curLevel)*(lightAt(P.x,P.y)>.3?.6:1)*(unlocked?.5:1);
+ if(h.wait>0)return;
+ let list=HAUNT_ORDER.filter(([k,,need])=>dread>=need&&!h.past.includes(k)),sum=list.reduce((n,x)=>n+x[1],0),r=Math.random()*sum;
+ for(let tries=0;tries<4&&list.length;tries++){
+  let k=list[0];r=Math.random()*list.reduce((n,x)=>n+x[1],0);for(const x of list){k=x;if((r-=x[1])<=0)break}
+  if(HAUNTS[k[0]]()){h.past.push(k[0]);if(h.past.length>3)h.past.shift();h.wait=range(15,29);return}
+  list=list.filter(x=>x!==k)
+ }
+ h.wait=5
 }
 function soundTick(dt){
  if((!ac&&!legacy)||caught||(!foe&&!departing))return;
  const m=foe||departing,d=lengthTo(m),clear=m.visible,p=sideOf(m),loud=clamp(1-d/10),occ=clear?1:.48;
- const floor=floorGain(m,clear);
+ const floor=floorGain(m,clear),cut=hear(m,(m.climb||0)>.5).lp;
  if(ac)for(let v of sources)if(v.track===m){
   v.pan?.pan.setTargetAtTime(p*.91,ac.currentTime,.043);
-  v.filter?.frequency.setTargetAtTime(clear?(m.retiring?1050:1800)+4100*loud:582,ac.currentTime,.08);
+  v.filter?.frequency.setTargetAtTime(cut*(v.bright||1),ac.currentTime,.08);
   if(v.footGain)v.g.gain.setTargetAtTime(v.footGain*floor,ac.currentTime,.043);
   if(v.base)v.g.gain.setTargetAtTime(m.retiring?0:v.base*(.24+.76*loud)*occ,ac.currentTime,.075)
  }
@@ -5444,6 +5832,22 @@ function testSound(){
  e.textContent=settings.volume===0?'Громкость игры на нуле.':audioError||ac&&ac.state==='suspended'?'Браузер остановил звук. Нажми ещё раз.':!settings.steps?'Шаги отключены. Слышен только выключатель.':'Щелчок слева, затем шаг справа.';if(legacy&&!audioError)e.textContent='Резервный режим. Щелчок и шаг.'},310)
 }
 
+// The front door is unlocked: a sign in the middle of the screen, then an arrow to the way out.
+let openT=0,wayOut=null;
+function openWay(){
+ openT=6.2;toastT=0;wayOut=new Int16Array(map.length).fill(-1);
+ const c=cell({x:exitDoor.x-exitDoor.d[0]*.5,y:exitDoor.y-exitDoor.d[1]*.5}),q=[];
+ for(const k of [c,c+1,c-1,c+MW,c-MW])if(!q.length&&!map[k]){wayOut[k]=0;q.push(k)}
+ for(let i=0;i<q.length;i++)for(const k of [q[i]-1,q[i]+1,q[i]-MW,q[i]+MW])if(!map[k]&&wayOut[k]<0){wayOut[k]=wayOut[q[i]]+1;q.push(k)}
+ play('lock',.95,0,1,.2,0,14000,null,.1);play('lock',.8,0,.93,.24,.46,14000,null,.14);play('creak0',.34,sideOf(exitDoor)*.7,.86,.3,1.15,5200,null,.2)
+}
+function wayText(){
+ let c=cell(P),n=wayOut?wayOut[c]:-1;if(n<0)return 'Выход отмечен на плане';
+ let x=exitDoor.x,y=exitDoor.y;
+ for(let i=0,k=c;i<7&&wayOut[k]>0;i++){let b=k;for(const q of [k-1,k+1,k-MW,k+MW])if(wayOut[q]>=0&&wayOut[q]<wayOut[b])b=q;if(i&&!los(P.x,P.y,b%MW+.5,(b/MW|0)+.5))break;k=b;x=b%MW+.5;y=(b/MW|0)+.5}
+ if(n<2){x=exitDoor.x;y=exitDoor.y}
+ return 'Выход　'+'↑↗→↘↓↙←↖'[(Math.round((Math.atan2(y-P.y,x-P.x)-P.a)/(PI/4))%8+8)%8]+'　'+Math.max(1,n)+' м'
+}
 let firstHunt=false,spare=true,resetT=0,guide='',reveal=0,firstDark=false;
 function tell(msg,d=3.8){guide=msg;toastT=d;voiceOn=false}
 function blocked(x,y){
@@ -5521,43 +5925,52 @@ let stalkWait=0,listen=0,peekDelay=0,peekBudget=0;
 function resetStalker(){
  stalkWait=range(7.6,13.5)+(curLevel===1?6:0);listen=range(3,8);peekDelay=range(2,11);peekBudget=Math.random()<.51?1:0
 }
+// Corners he can lean out from: a clear cell in sight, beside it a clear cell hidden by the wall that is nearer to Mark.
+function peekSpot(){
+ const spots=[],ca=Math.cos(P.a),sa=Math.sin(P.a);
+ for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++){
+  const v=idx(x,y);if(map[v]||solid[v])continue;
+  const X=x+.5,Y=y+.5,dx=X-P.x,dy=Y-P.y,d=Math.hypot(dx,dy);
+  if(d<2.7||d>6.4||(dx*ca+dy*sa)/d<.8||lightAt(X,Y)>=.2||!los(P.x,P.y,X,Y))continue;
+  const F=Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)];
+  if(Math.abs(dx*F[0]+dy*F[1])<d*.9||map[idx(x-F[0],y-F[1])])continue;
+  for(const k of [-1,1]){
+   const T=[-F[1]*k,F[0]*k],h=idx(x+T[0],y+T[1]);
+   if(map[h]||solid[h]||!map[idx(x+T[0]-F[0],y+T[1]-F[1])])continue;
+   const o={vx:X,vy:Y,F,T};
+   if(los(P.x,P.y,...peekAt(o,.8))||!los(P.x,P.y,...peekAt(o,.3)))continue;
+   spots.push(o)
+  }
+ }
+ return spots.length?spots[Math.random()*spots.length|0]:null
+}
+const peekAt=(o,lat)=>[o.vx+o.T[0]*lat-o.F[0]*.24,o.vy+o.T[1]*lat-o.F[1]*.24];
+function peeker(o){
+ const m={...o,age:0,wait:range(2.3,3.9),watched:0,out:0,hide:0,peek:{t:[-o.T[0],-o.T[1]],k:0},stage:1,lean:Math.random()<.5?1:-1,walk:0,move:0,held:0,watch:.5,arch:0,climb:0,hop:0,bridge:false,gaitSeed:range(0,6)};
+ peekPose(m);return m
+}
+function peekPose(m){
+ const e=smooth01(m.out);[m.x,m.y]=peekAt(m,mix(1.02,.43,e));m.peek.k=.95*smooth01((m.out-.2)/.8)+.03*Math.sin(m.age*1.7);m.peek.g=smooth01((m.out-.1)/.5)
+}
 function stalk(dt,ri){
  if(unlocked||trip||foe||departing||hide){apparition=null;return}
  const exposure=lightAt(P.x,P.y);
  if(apparition){
   const m=apparition;m.age+=dt;
-  const sees=Math.cos(Math.atan2(m.y-P.y,m.x-P.x)-P.a)>.82;
-  if(sees)m.watched+=dt;
-  if(m.age>m.wait||m.watched>.64||lengthTo(m)<1.96||exposure>.55)m.retreat=true;
-  if(m.retreat){
-   m.hide+=dt*6.5;
-   if(m.hide>=1){apparition=null;stalkWait=Math.max(6,stalkWait);return}
-  }
+  const sees=Math.cos(Math.atan2(m.vy-P.y,m.vx-P.x)-P.a)>.82;
+  if(sees&&m.out>.55)m.watched+=dt;
+  if(m.age>m.wait||m.watched>1.05||Math.hypot(m.vx-P.x,m.vy-P.y)<2.05||exposure>.55||lightAt(m.vx,m.vy)>.3)m.retreat=true;
+  m.out=clamp(m.out+(m.retreat?-dt/.42:dt/1.15));peekPose(m);
+  if(m.retreat&&m.out<=0){apparition=null;stalkWait=Math.max(6,stalkWait);return}
  }
- if(elapsed<6.8||grace>0||mapOpen||ri===0&&seenCount===1)return;
+ if(elapsed<6.8||grace>0||lull>0||mapOpen||ri===0&&seenCount===1)return;
  if(exposure<.24){
   stalkWait-=dt*(1+dread*.6);listen-=dt;peekDelay-=dt;
-  if(listen<=0&&dread>.26){
-   listen=range(22,39);const p=(Math.random()<.5?1:-1)*range(.4,.91);
-   if(settings.pursuit){
-    const vol=settings.pursuit*.01;
-    play('step1',.29*vol,p,.83,.37,.15,795);if(Math.random()<.66)play('limp',.255*vol,p,.84,.41,.73,679)
-   }
-  }
   if(stalkWait<=0&&dread>Math.max(curLevel===1?.9:curLevel<4?.74:.64,.89+stalkWait*.044)&&!apparition){appear();return}
   if(peekBudget&&peekDelay<=0&&!apparition&&dread<.84){
    peekDelay=range(7,14);
-   let doors=rooms.flatMap(r=>r.doors).filter(o=>{
-    let u=lengthTo(o),a=Math.atan2(o.y-P.y,o.x-P.x)-P.a;
-    return u>2.75&&u<6.5&&Math.cos(a)>.71&&los(P.x,P.y,o.x,o.y)&&lightAt(o.x,o.y)<.24
-   });
-   if(doors.length){
-    let o=doors[Math.random()*doors.length|0],side=Math.random()<.5?-1:1;
-    let k=(o.d[0]*(o.x-P.x)+o.d[1]*(o.y-P.y))>0?1:-1;
-    const x=o.x+.29*side*o.d[1]+k*.043*o.d[0],y=o.y-.29*side*o.d[0]+k*.043*o.d[1];
-    if(!los(P.x,P.y,x,y))return;
-    apparition={x,y,age:0,wait:range(.92,2.2),watched:0,hide:0,side:side*k,high:Math.random()<.66,ox:o.x,oy:o.y,nx:k*o.d[0],ny:k*o.d[1]};peekBudget--
-   }
+   const o=peekSpot();
+   if(o){apparition=peeker(o);peekBudget--}else peekDelay=.6;
   }
  }
 }
@@ -5631,7 +6044,7 @@ function appear(force=false){
  if(foe.bridge&&Math.random()<.4&&ceilingFree(foe.x,foe.y)){const w=wallAt(foe.x,foe.y);if(w){foe.wn=w.wn;foe.wc=w.wc;foe.climb=foe.climbGoal=2;foe.climbT=range(3,6);foe.poseTime=foe.arch=1}}
  firstHunt=true;apparition=null;dread=1;stalkWait=range(10,19);
  soundTime.throat=range(.08,.47);
- play('drag',.27,sideOf(foe),range(.79,.98),.4,0,935);
+ play('drag',.34,sideOf(foe),range(.92,1.05),.3,0,1500,null,.4);play('swell',.3,0,1.5,.1,0,700);
  if(!force)voice()
 }
 // A retreat is still a visible, audible actor, but can no longer grab Mark.
@@ -5644,7 +6057,7 @@ function startGait(m){
 }
 function gaitTick(m,dt){
  const down=m.bridge?1:0;
- m.poseTime=clamp(m.poseTime+(down?1:-1)*dt/(down&&m.snap?.3:.69));
+ m.poseTime=clamp(m.poseTime+(down?1:-1)*dt/(down&&m.snap?.3:m.shade?.2:.69));
  m.arch=m.poseTime*m.poseTime*(3-2*m.poseTime);
  m.watch=mix(m.watch,clamp(m.held*1.62),1-Math.exp(-dt*7))
 }
@@ -5652,8 +6065,10 @@ function footfalls(m,ds,clear){
  if(ds<=0)return;
  const crawl=m.arch>.67;
  const prev=m.ground;
- m.ground+=ds*(crawl?4.94:3.91);
- m.walk+=(m.retiring?-1:1)*(m.ground-prev);
+ const air=(m.hop||0)>.03;
+ m.ground+=ds*(crawl?4.94:3.91)*(air?.4:1);
+ m.walk+=(m.retiring&&!m.fleeing||m.lit&&(m.lit.step==='edge'||m.lit.step==='burn')?-1:1)*(m.ground-prev);
+ if(air){m.hit=Math.max(m.hit,m.ground+.2);return}
  if(m.ground>=m.hit){
   const phase=m.contact++%4;
   m.hit=m.ground+(crawl?[1.03,2.11,1.19,1.95][phase]:phase%2?3.31:2.97);
@@ -5757,20 +6172,238 @@ function retreatPath(m){
  }
  return result
 }
+// ---- He and the light. A lamp does not switch him off: he throws himself at Mark's back, and only
+var AWAY=4; // 1 drawn back as a shadow, 2 down into the floor, 3 slowly, face to face, 4 the lamp blinks
+// Mark's look, under the lamp, beats him off. steps: rush → loom (at the back) → burn (thrown away) → edge (at the rim of the light)
+let blink=0,jolt=0,lossBack=false;
+const loomTime=(m,s)=>Math.max(1.25,(curLevel===1?3:2.6-.085*curLevel)-.35*s.burns);
+// A sideways or backward step that respects walls and furniture. Returns the distance covered.
+function nudge(m,dx,dy){
+ const free=(x,y)=>{for(const u of [-.16,.16])for(const v of [-.16,.16]){const c=idx(x+u,y+v);if(map[c]||solid[c])return false}return true};
+ const inside=!free(m.x,m.y),ok=(x,y)=>inside?!map[idx(x,y)]&&!solid[idx(x,y)]:free(x,y);
+ const x=m.x,y=m.y;if(ok(x+dx,y+dy)){m.x+=dx;m.y+=dy}else if(ok(x+dx,y))m.x+=dx;else if(ok(x,y+dy))m.y+=dy;
+ return Math.hypot(m.x-x,m.y-y)
+}
+// The longest clear run away from the lamp, up to `far` metres.
+function runBack(m,far){
+ const a0=Math.atan2(m.y-P.y,m.x-P.x),c0=cell(m);let best=[0,a0,-1];
+ for(const k of [0,.35,-.35,.7,-.7,1.05,-1.05,1.4,-1.4]){
+  const u=Math.cos(a0+k),v=Math.sin(a0+k);let l=0;
+  for(;l<far;l+=.12){const c=idx(m.x+u*(l+.24),m.y+v*(l+.24));if(c!==c0&&(map[c]||solid[c]))break}
+  const score=l*(1-.17*Math.abs(k));if(score>best[2])best=[l,a0+k,score]
+ }
+ return best
+}
+function hop(m,T,h,sound=true){if(!m.leap&&m.climb<.05)m.leap={t:0,T,h,sound,from:m.hop||0}}
+// One leap: up, stretched, down on the hands with a thud that shakes the floor.
+function hopTick(m,dt){
+ m.squash=Math.max(0,(m.squash||0)-dt*4.2);m.recoil=Math.max(0,(m.recoil||0)-dt*1.55);
+ const l=m.leap;if(!l){m.hop=0;return}
+ l.t+=dt;const u=l.t/l.T;
+ if(u<1&&!(m.climb>.05)){m.hop=l.h*4*u*(1-u)+l.from*(1-u)*(1-u);return}
+ m.leap=null;m.hop=0;m.squash=1;m.hit=m.ground+.7;
+ if(l.sound)landing(m)
+}
+// The lamps go out for a quarter of a second. `act` happens in full darkness, when he is not drawn at all.
+let dark=null;
+function lampOut(m,act){
+ dark={t:0,act,m};play('relay',.3,sideOf(m)*.4,range(.9,1.05),.2);play('buzz',.3,sideOf(m)*.4,range(.92,1.05),.25,.2)
+}
+function darkTick(dt){
+ if(!dark)return;
+ dark.t+=dt;const m=dark.m;
+ if(dark.act&&dark.t>.1){const f=dark.act;dark.act=null;m.unseen=true;f(m)}
+ if(dark&&dark.t>.25)m.unseen=false;
+ if(dark&&dark.t>.42)dark=null
+}
+const darkness=()=>{const t=dark.t;return t<.05?.4:t<.27?0:t<.31?.62:t<.35?.12:.85};
+// A place before Mark's eyes, from a to b metres away from him; the darker, the better.
+function farSpot(m,a,b){
+ let best=null,top=-9;
+ for(let i=0;i<map.length;i++){
+  if(map[i]||solid[i])continue;
+  const x=i%MW+.5,y=(i/MW|0)+.5,d=Math.hypot(x-P.x,y-P.y);
+  if(d<a||d>b||!los(P.x,P.y,x,y))continue;
+  const c=((x-P.x)*Math.cos(P.a)+(y-P.y)*Math.sin(P.a))/d;if(c<.87)continue;
+  const same=((x-P.x)*(m.x-P.x)+(y-P.y)*(m.y-P.y))/(d*(lengthTo(m)||1));
+  const v=c*3+same*1.5-lightAt(x,y)*1.2-Math.abs(d-(a+b)/2)*.25+Math.random()*.5;
+  if(v>top){top=v;best={x,y}}
+ }
+ return best
+}
+function standAt(m,o){m.x=o.x;m.y=o.y;m.route=[];m.leap=null;m.hop=m.recoil=m.move=m.climb=m.climbGoal=m.backClimb=0;m.wn=null;delete m.figure}
+// Which way he leaves this time. Backing off needs a road that never comes nearer to Mark; otherwise the lamp blinks.
+let lastWay='',sameWay=0;
+function pickWay(m){
+ const r=hide||trip?[]:retreatPath(m),d0=lengthTo(m);let ok=r.length>0,len=0,x=m.x,y=m.y;
+ for(const a of r){
+  const l=Math.hypot(a.x-x,a.y-y),n=Math.max(1,Math.ceil(l/.15));
+  for(let i=1;i<=n&&ok&&len<4;i++){const u=mix(x,a.x,i/n),v=mix(y,a.y,i/n);len+=l/n;if(Math.hypot(u-P.x,v-P.y)<Math.min(2.6,d0+len*.3)-.12)ok=false}
+  x=a.x;y=a.y
+ }
+ m.way=ok&&len>1.2&&!(lastWay==='back'&&sameWay>1)&&Math.random()<(lastWay==='back'?.4:.85)?'back':'lamp';sameWay=m.way===lastWay?sameWay+1:1;lastWay=m.way;m.bk=m.way==='back'?r:[]
+}
+// Feet first along the road, his face always turned to Mark.
+function backStep(m,ds){
+ let travel=0;
+ while(ds>0&&m.bk.length){
+  const a=m.bk[0],dx=a.x-m.x,dy=a.y-m.y,len=Math.hypot(dx,dy),step=Math.min(ds,len);
+  if(len>1e-5){m.x+=dx*step/len;m.y+=dy*step/len}
+  travel+=step;ds-=step;if(len<=step+1e-5)m.bk.shift();else break
+ }
+ if(travel>0)footfalls(m,travel,m.visible);
+ return travel
+}
+const lurch=t=>.5+Math.sin(t*6.4)**2;
+function backAway(m,dt){
+ const t=m.elapsedBack+=dt,d=lengthTo(m);
+ gaitTick(m,dt);hopTick(m,dt);climbTick(m,dt,[]);m.visible=los(P.x,P.y,m.x,m.y);
+ if(!m.visible){m.hidden4=(m.hidden4||0)+dt;if(m.hidden4>.4){leaveInDark(m);return}}else m.hidden4=0;
+ // Once on the way he stops, and only his head moves.
+ if(m.glance&&d>3&&t>.8){m.glance=0;m.glanceT=range(.45,.8);throatNear(m)}
+ let speed=0;
+ if(m.glanceT>0)m.glanceT-=dt;else speed=mix(.95,2.1,smooth01(t/2.6))*lurch(t)*clamp(.3+t*3);
+ m.move=mix(m.move,clamp(speed/2.6),clamp(dt*9));backStep(m,speed*dt);
+ if(d>4.6&&lightAt(m.x,m.y)<.1){m.fade=clamp((m.fade||0)+dt*1.3);if(m.fade>=1){leaveInDark(m);return}}
+ if((!m.bk.length||t>9)&&m.visible&&!dark)lampOut(m,()=>leaveInDark(m))
+}
+function burnBack(m,s){
+ const [far,dir]=runBack(m,2.6);
+ s.step='burn';s.t=0;s.hid=0;s.burns++;m.burns=s.burns;s.dir=dir;s.far=Math.min(far,range(1.9,2.4));s.gone=0;s.feint=false;s.kind=AWAY;m.shade=0;m.sink=0;
+ m.recoil=1;if(s.told)toastT=0;s.told=false;m.held=m.pounce=0;m.leap=null;m.hop=0;m.recoil=0;m.lean=Math.random()<.5?1:-1;
+ pickWay(m);if(m.way==='back')s.kind=5;const k=s.kind;m.bridge=k>2;m.snap=1;if(k<3)m.shade=1;
+ blink=k>2?0:.09;jolt=Math.max(jolt,k===3?.3:.55);
+ if(k<3)play('drag',.36,sideOf(m)*.6,.92,.3,0,1500,m,.3);
+ if(k===4){m.arch=m.poseTime;lampOut(m,()=>{
+  const d=lengthTo(m),o=farSpot(m,Math.max(2.3,d+1),Math.max(4.6,d+3));
+  if(!o){leaveInDark(m);return}
+  standAt(m,o);m.poseTime=m.arch=1
+ })}
+ cry(m,s.burns)
+}
+// Returns the speed towards Mark, or null when he has already moved by himself.
+function litTick(m,dt,d,faceOn){
+ let s=m.lit;
+ if(!s){s=m.lit={step:!faceOn||d<1.9?'rush':'edge',need:faceOn?1.7+.04*curLevel:0,t:0,look:0,away:0,burns:m.burns||0,seen:0,side:Math.random()<.5?1:-1,turn:.6};if(s.step==='rush')rushSound(m)}
+ s.t+=dt;s.look=faceOn?s.look+dt:0;s.away=faceOn?0:s.away+dt;m.burns=s.burns;
+ if(s.step==='rush'){
+  m.exposed=0;
+  if(s.t>6){repel();return null}
+  // Seen in the light he still finishes the leap, and is thrown back an arm's length away.
+  if(faceOn&&(d<1.34||s.look>.3&&d<1.62)){burnBack(m,s);return null}
+  if(faceOn&&s.look>.3&&d>1.9){s.step='edge';s.t=0;s.need=1.3+.04*curLevel;return 0}
+  // Mark has not looked: he straightens up behind the back without a sound.
+  if(!faceOn&&d<1.02){s.step='loom';s.t=0;s.breath=.15;m.bridge=false;return 0}
+  // The last leap goes for the face, so that it is at the height of Mark's eyes when the light hits it.
+  if(faceOn&&d<2.15&&!s.last){s.last=true;m.leap=null;hop(m,.52,.46)}else if(d<3.4&&d>2.2&&m.arch>.8)hop(m,.36,.19);
+  return s.feint?5:faceOn?4.1:Math.max(3.5,LV.speed*1.25)
+ }
+ if(s.step==='loom'){
+  m.exposed=0;
+  if(faceOn&&s.look>.1){burnBack(m,s);return null}
+  if(d>1.5){s.step='rush';s.t=0;s.last=false;m.bridge=true;m.snap=1;return 2}
+  if(s.t>.12&&!s.told){s.told=true;tell('Он за спиной. Обернись!',2.2)}
+  if((s.breath-=dt)<=0){s.breath=.8;neckBreath(m,s.t)}
+  if(s.t>loomTime(m,s)){lossBack=true;seize(m);return null}
+  return d>.8?.42:0
+ }
+ if(s.step==='burn'){
+  m.exposed=0;
+  const K=s.kind;
+  if(K===5){
+   // down on all fours and away, limb after limb
+   const v=1.75*lurch(s.t)*clamp((s.t-.1)*5);m.move=mix(m.move,clamp(v/2.6),clamp(dt*12));backStep(m,v*dt);
+   if(s.t>1.25||d>2.9){if(s.burns>2){repel();return null}s.step='edge';s.t=0;s.away=0;s.last=false;s.need=(s.burns>1?.75:.95)+.03*curLevel}
+   return null
+  }
+  if(K===4){m.move=0;if(s.t>.44){if(s.burns>2){repel();return null}s.step='edge';s.t=0;s.away=0;s.last=false;s.need=(s.burns>1?.75:.95)+.03*curLevel}return null}
+  const T=[0,.92,1.1,1.25][K],u=clamp(s.t/T),e=u*u*(3-2*u);
+  const want=s.far*(K===1?1-(1-e)**1.5:K===2?smooth01((u-.16)/.66):.82*(u-.045*Math.sin(u*PI*6)));
+  let k=0;for(let l=want-s.gone;Math.abs(l)>1e-5;){const q=Math.abs(l)>.12?.12*Math.sign(l):l;k+=nudge(m,Math.cos(s.dir)*q,Math.sin(s.dir)*q);l-=q}s.gone=want;
+  m.move=K===3?.28:.5;if(K>2)m.walk-=k*(K===3?4.2:0);
+  if(K===2)m.sink=smooth01(u/.3)*(1-smooth01((u-.74)/.26));
+  if(K<3&&u>(K===1?.8:.74)&&!m.bridge){m.bridge=true;m.shade=0}
+  if(s.t>T+.06){m.shade=m.sink=0;if(s.burns>2){repel();return null}s.step='edge';s.t=0;s.away=0;s.last=false;s.need=(s.burns>1?.75:.95)+.03*curLevel;m.exposed=0}
+  return null
+ }
+ // edge: he circles where the light is weak, jerks, tries once more
+ if(!m.visible){s.hid=(s.hid||0)+dt;if(s.hid>.9){repel();return null}}else s.hid=0;
+ if(faceOn)m.exposed+=dt;
+ if(s.away>1.15){s.step='rush';s.t=0;s.look=0;m.exposed=0;rushSound(m);return 2.4}
+ if(m.exposed>(s.need||.81+.034*curLevel)){
+  repel();return null
+ }
+ if(m.way==='back'&&s.burns){const v=faceOn?.62*lurch(s.t+1.25):0;m.move=mix(m.move,clamp(v/2.6),clamp(dt*9));if(v)backStep(m,v*dt);return null}
+ if(AWAY===4){m.move=mix(m.move,0,clamp(dt*14));if((s.turn-=dt)<=0){s.turn=range(.5,1.1);crackle(m,.5)}return null}
+ if((s.turn-=dt)<=0){s.turn=range(.35,.95);s.side*=-1;s.pause=Math.random()<.35?.3:0;if(Math.random()<.5)crackle(m,.5)}
+ s.pause=(s.pause||0)-dt;
+ const ux=(m.x-P.x)/(d||1),uy=(m.y-P.y)/(d||1),back=d<2.5?1.05:d>3.6?-.3:.12,go=s.pause>0?0:s.t<.25?.3:1;
+ const k=nudge(m,(ux*back-uy*s.side*.85)*go*dt,(uy*back+ux*s.side*.85)*go*dt);
+ m.move=mix(m.move,k>0?.4:0,clamp(dt*8));if(k>0)footfalls(m,k,m.visible);
+ return null
+}
+// ---- Leaving. First he backs off with his eyes on Mark, then whips round and gallops into the dark.
+// How many metres of ceiling are free along the way he is going.
+function overhead(m){
+ let x=m.x,y=m.y,left=2.8,n=0;
+ if(!ceilingFree(x,y))return 0;
+ for(const a of m.route||[]){
+  const len=Math.hypot(a.x-x,a.y-y),steps=Math.max(1,Math.ceil(len/.22));
+  for(let i=1;i<=steps;i++){if(!ceilingFree(mix(x,a.x,i/steps),mix(y,a.y,i/steps)))return n+len*(i-1)/steps;if(n+len*i/steps>left)return left}
+  n+=len;x=a.x;y=a.y
+ }
+ return n+.6
+}
 function repel(){
  const m=foe;if(!m)return;
- m.route=retreatPath(m);m.retiring=true;m.elapsedBack=0;m.walkedBack=0;
- m.backClimb=Math.round(m.climb||0);m.backTurn=0;
+ m.peer=m.low=0;m.eyeTo=undefined;m.unseen=false;
+ if(!m.lit?.burns||!m.way)pickWay(m);if(m.way==='back'){m.bridge=true;m.snap=1;m.shade=0}
+ m.route=retreatPath(m);m.retiring=true;m.elapsedBack=0;m.walkedBack=0;m.replans=0;
+ // He leaves by the ceiling if he is up there, never along a wall: walls end at doors and corners.
+ m.backClimb=m.climb>.5&&overhead(m)>1.2?2:0;m.backTurn=0;
+ m.backing=m.lit?.burns?range(.25,.7):range(.65,1.35);m.glance=Math.random()<.45?1:0;m.glanceT=0;m.fleeing=false;m.lit=null;m.leap=null;
  m.held=m.pounce=m.freeze=m.move=m.exposed=0;m.hit=m.ground+.36;m.contact=0;
+ m.still=0;m.hold=m.stage4=0;m.byLamp=AWAY===4&&!hide&&!trip;
  departing=m;foe=null;grace=4.2;dread=Math.min(.55,dread);apparition=null
 }
+function vanish(m){
+ // Nowhere to go in plain sight: the lamps gutter for a moment, and he is not there any more.
+ if(m.visible){blink=.34;play('buzz',.3,sideOf(m),range(.9,1.05),.3);runAway(m)}
+ departing=null;grace=Math.max(grace,.85)
+}
+function leaveInDark(m){runAway(m);if(foe===m){foe=null;dread=Math.min(.55,dread);grace=4.2;apparition=null}departing=null;grace=Math.max(grace,.85)}
+// The lamp blinks, he is farther; it blinks again, and there is nobody.
+function blinkAway(m,dt){
+ gaitTick(m,dt);hopTick(m,dt);m.visible=los(P.x,P.y,m.x,m.y);m.move=mix(m.move,0,clamp(dt*14));
+ if(dark)return;
+ if(!m.visible){m.hidden4=(m.hidden4||0)+dt;if(m.hidden4>.3)leaveInDark(m);return}
+ m.hidden4=0;
+ if((m.hold+=dt)<(m.stage4?m.wait4:.3))return;
+ lampOut(m,()=>{
+  const d=lengthTo(m),o=m.stage4<2&&d<6?farSpot(m,d+1.3,d+4.2):null;
+  if(!o){leaveInDark(m);return}
+  standAt(m,o);m.stage4++;m.hold=0;m.wait4=range(.75,1.15)
+ })
+}
 function withdraw(dt){
- const m=departing;
- m.elapsedBack+=dt;gaitTick(m,dt);climbTick(m,dt,m.route.slice(0,3));
- const t=m.elapsedBack;
- let speed=(1.36+1.62*clamp((t-.84)/2.45))*clamp((t-.16)*4.7);
- if(m.bridge)speed*=1.14;
- m.move=mix(m.move,clamp(speed/2.48),clamp(dt*9));
+ const m=departing;if(m.byLamp&&!hide){m.way==='back'?backAway(m,dt):blinkAway(m,dt);return}
+ const t=m.elapsedBack+=dt;
+ gaitTick(m,dt);hopTick(m,dt);
+ const run=m.climb>.02?overhead(m):0;
+ if(m.climb>.02&&run<.5+m.climb*.62)m.backClimb=0;
+ climbTick(m,dt,m.route.slice(0,3));
+ m.visible=los(P.x,P.y,m.x,m.y);
+ const flee=t>m.backing;
+ if(flee&&!m.fleeing){m.fleeing=true;m.fleeT=0;m.turnSide=0;if(m.bridge)crackle(m,.8);play('drag',.3*settings.pursuit*.01,sideOf(m)*.8,1.15,.3,0,m.visible?3200:700,m)}
+ let speed;
+ if(!flee)speed=(.75+.5*Math.sin(t*9)**2)*clamp((t-.12)*5);
+ else{m.fleeT+=dt;speed=(m.bridge?3.75:2.3)*clamp(.12+m.fleeT*1.7)}
+ // A stop in the doorway: the head comes round for one last look.
+ if(m.glanceT>0){m.glanceT-=dt;speed=0}
+ else if(flee&&m.glance&&m.visible&&m.climb<.02&&lengthTo(m)>2.3&&rooms.some(r=>r.doors.some(o=>sq(o.x-m.x)+sq(o.y-m.y)<.12))){m.glance=0;m.glanceT=range(.7,1.05);m.fleeT=.1;throatNear(m)}
+ if(m.climb>.03&&m.climb<1.97)speed*=run<.35&&m.backClimb===0?0:.45;
+ if(flee&&m.bridge&&m.climb<.02&&m.fleeT>.55&&m.glanceT<=0&&!m.leap&&m.visible&&m.route.length&&(m.nextHop=(m.nextHop??.1)-dt)<0){m.nextHop=range(.5,.8);hop(m,.33,.12,false)}
+ m.move=mix(m.move,clamp(speed/2.6),clamp(dt*9));
  let ds=speed*dt,travel=0;
  while(ds>0&&m.route.length){
   const a=m.route[0],dx=a.x-m.x,dy=a.y-m.y,len=Math.hypot(dx,dy),step=Math.min(ds,len);
@@ -5779,19 +6412,16 @@ function withdraw(dt){
   if(len<=step+.00001)m.route.shift();else break
  }
  m.walkedBack+=travel;
- m.visible=los(P.x,P.y,m.x,m.y);
  footfalls(m,travel,m.visible);
- if(!m.route.length||t>12){
-  m.fade=clamp((m.fade||0)+dt*2.5);
-  if(m.fade>=1||!m.visible){
-   departing=null;grace=Math.max(grace,.85)
-  }
- }
+ if(m.route.length&&t<14)return;
+ if(!m.visible){m.fade=clamp((m.fade||0)+dt*2.5);if(m.fade>=1)departing=null;grace=Math.max(grace,.85);return}
+ if(t<14&&m.replans<3){m.replans++;m.route=retreatPath(m);if(m.route.length)return}
+ if(t>.5)vanish(m)
 }
 function hunt(dt){
- const m=foe;if(!m)return;
+ const m=foe;if(!m)return;m.eyeTo=undefined;
  let d=lengthTo(m),clear=los(P.x,P.y,m.x,m.y),dot=((m.x-P.x)*Math.cos(P.a)+(m.y-P.y)*Math.sin(P.a))/(d||1);
- gaitTick(m,dt);
+ lossBack=false;gaitTick(m,dt);hopTick(m,dt);
  let headAngle=Math.atan2(mix(.204-.19*m.move,-.57,m.arch),Math.max(.77,d-.19*m.arch));
  // On a wall or the ceiling the head is far from his floor point: aim at the head itself.
  if(m.headZ!==undefined&&m.climb>.05){
@@ -5805,33 +6435,41 @@ function hunt(dt){
  m.visible=clear;m.breach-=dt;
  near=clamp(1-d/10)*(clear?1:.61);
  // Ignore a single lamp flicker, but lose protection when the switch is off.
- const lampRoom=rooms[roomOf[cell(P)]];
- const byLamp=lampRoom&&lampRoom.lights.some(l=>l.lvl&&lengthTo(l)<1.16)&&lightAt(P.x,P.y)>.36;
- if(!trip&&(safeHere()||byLamp))m.lightHold=.17;
+ if(litHere(m.lightHold>0?.18:BRIGHT))m.lightHold=.3;
  else m.lightHold=trip?0:Math.max(0,m.lightHold-dt);
+ if(dark&&m.lightHold>0)m.lightHold=.3;
  const lit=lightAt(m.x,m.y),safe=m.lightHold>0&&clear;
  if(safe)m.freeze=0;
  if(!trip&&faceOn&&m.freeze<=0)m.held+=dt;else m.held=0;
  m.freeze-=dt;
- if(!safe&&m.held>2.78-.085*curLevel){m.freeze=.91;m.held=0;m.pounce=.59;play('drag',.31,sideOf(m),1.4,.23)}
- if(safe&&faceOn&&d<10.8)m.exposed+=dt;
+ // The nearer he is, the shorter a look holds him.
+ if(!safe&&m.held>(2.78-.085*curLevel)*mix(.55,1,clamp((d-.95)/1.5))){m.freeze=.91;m.held=0;m.pounce=.59;play('drag',.31,sideOf(m),1.4,.23)}
+ const under=!trip&&m.age>=m.still&&(safe||!!m.lit&&m.lightHold>0&&(m.lit.step==='burn'||m.lit.step==='edge'&&m.lit.burns>0));if(!under)m.lit=null;
+ // Light and gaze together: he is held, and the fear goes down while Mark watches.
+ if(under&&faceOn&&m.lit&&m.lit.step!=='rush')dread=Math.max(Math.min(dread,.3),dread-.36*dt);else if(!under||!faceOn)dread=clamp(dread+.9*dt);
+ if(m.lit);else if(safe&&faceOn&&d<10.8)m.exposed+=dt;
  else m.exposed=Math.max(0,m.exposed-3.4*dt);
- if(!trip&&m.exposed>.81+.034*curLevel){repel();return}
- const stopped=m.held>0||m.age<m.still||(safe&&d<1.28);
+ if(!trip&&!m.lit&&m.exposed>.81+.034*curLevel){repel();return}
+ const stopped=!under&&(m.held>0||m.age<m.still);
  if(m.backTurn&&m.age>=m.still){m.backTurn=0;m.flipT=.65}
- if(m.chaseBridge&&!m.bridge&&!stopped&&m.age>=m.still){
-  m.bridge=true;m.snap=1;play('drag',.34,sideOf(m),.66,.3);play('palm',.3,sideOf(m),.8,.25,.12)
+ if(m.chaseBridge&&!m.bridge&&!m.shade&&!stopped&&m.age>=m.still&&m.lit?.step!=='loom'){
+  m.bridge=true;m.snap=1;play('drag',.3,sideOf(m),.95,.3);crackle(m,1.1)
  }
  m.rest-=dt;m.pounce=Math.max(0,m.pounce-dt);
- if(!stopped&&m.rest<=0&&m.pounce<=0&&(clear||d<5.5)){
-  m.pounce=range(.4,.69);m.rest=range(1.5,2.6)
+ if(!stopped&&!under&&m.rest<=0&&m.pounce<=0&&(clear||d<5.5)){
+  m.pounce=range(.4,.69);m.rest=range(1.5,2.6);
+  if(m.arch>.8&&d>1.25&&clear)hop(m,range(.32,.4),range(.15,.23))
  }
+ // The last leap in the dark goes for the face too.
+ if(d>2.6)m.final=false;else if(!stopped&&!under&&clear&&!m.final&&d<1.8&&m.arch>.8){m.final=true;m.leap=null;hop(m,.5,.42)}
+ let own=false,push=0;
+ if(under){const v=litTick(m,dt,d,faceOn);if(!foe||caught)return;own=v===null;push=v||0}
  const sprint=m.pounce>0?1.53:1;
  let speed=stopped?0:LV.speed*(1+.23*m.arch)*sprint*(.97+.072*Math.sin(m.walk*1.12));
- if(!trip&&safe&&d<3.6)speed*=.32;else if(!trip&&lit>.32)speed*=.69;
+ if(under)speed=push;else if(!trip&&lit>.32)speed*=.69;
  if(trip)speed=trip<1.77?Math.min(.46,speed):Math.max(speed,Math.min(4.26,m.age*.79));
  if(m.climb>.03&&m.climb<1.97)speed*=.72;
- m.move=mix(m.move,clamp(speed/3.34),clamp(dt*10));
+ if(!own)m.move=mix(m.move,clamp(speed/3.34),clamp(dt*10));
  m.next-=dt;
  if(m.next<=0){pursuitDistances();m.next=.133}
  let target=cell(m),v=dist[target]<0?1e6:dist[target],tx=P.x,ty=P.y;
@@ -5844,7 +6482,7 @@ function hunt(dt){
   }
  }
  const mag=Math.max(.001,Math.hypot(tx-m.x,ty-m.y)),ds=Math.min(speed*dt,mag),nx=m.x+(tx-m.x)*ds/mag,ny=m.y+(ty-m.y)*ds/mag;
- if(!map[idx(nx,ny)]){
+ if(!own&&!map[idx(nx,ny)]){
   m.x=nx;m.y=ny;
   if(speed>.12)footfalls(m,ds,clear)
  }
@@ -5870,19 +6508,22 @@ function enterCloset(f){
  hide={f,phase:'in',t:0,placed:false,x:k.x,y:k.y,px:P.x,py:P.y,face:Math.atan2(-f.d[1],-f.d[0]),
   gap:.95,heard:0,strikes:0,mercy:0,shake:0,beat:.6,black:0,swing:Math.random()*6,
   seen:!!m&&m.visible&&!m.backTurn&&lengthTo(m)<9};
- if(m)m.seek=null;
+ if(m)m.seek=m.lit=null;
  apparition=null;for(const key in keys)keys[key]=false;if(touchMode)cancelTouch();
  play('creak0',.3,0,1.06,.2);play('lock',.2,.1,1.25,.12,.62,1800);
  if(hide.seen)tell('Он видел тебя. Шкаф не спасёт!',2.6)
 }
+// He is right behind the door, or has only just crawled away: it is too early to come out.
+const closetHeld=()=>!!hide&&(!!hide.after||['listen','still','part','hush','again'].includes(foe?.seek?.step));
 function leaveCloset(){
  if(!hide||hide.phase!=='sit')return;
+ if(closetHeld()){tell('Рано. Он ещё рядом.',1.5);return}
  hide.phase='out';hide.t=0;hide.placed=false;play('creak1',.28,0,1.1,.2)
 }
 // Straight back into the room, without the animation: the fuse has blown.
 function dropCloset(){
  if(!hide)return;
- P.x=hide.px;P.y=hide.py;P.a=hide.face;P.pitch=0;hide=null;if(foe){foe.seek=null;foe.peer=0}
+ P.x=hide.px;P.y=hide.py;P.a=hide.face;P.pitch=0;hide=null;if(foe){foe.seek=null;foe.peer=foe.low=0;foe.unseen=false}
 }
 function closetTick(dt){
  const h=hide,wrap=v=>Math.atan2(Math.sin(v),Math.cos(v));
@@ -5899,7 +6540,7 @@ function closetTick(dt){
   h.gap=mix(DOOR_REST,1,smooth01(h.t/.3));
   if(h.t>.3&&!h.placed){h.placed=true;P.x=h.px;P.y=h.py;P.a=h.face;P.pitch=-.03}
   h.black=h.placed?1-clamp((h.t-.32)/.28):clamp((h.t-.06)/.22);
-  if(h.t>.6){hide=null;if(foe){foe.seek=null;foe.peer=0}}
+  if(h.t>.6){hide=null;if(foe){foe.seek=null;foe.peer=foe.low=0;foe.unseen=false}}
   return
  }
  // The heart gets faster the closer he is and the more he hears.
@@ -5908,11 +6549,16 @@ function closetTick(dt){
   h.beat=mix(1.08,.5,clamp(near*.55+h.heard*.6));play('heart',.2+.3*near+.16*h.heard,0,1,0,0,420)
  }
  if(h.phase==='listen'&&!foe){h.phase='sit';h.t=0}
+ if(h.after)afterTick(h,dt);else if(!foe&&h.phase==='sit')h.idle=(h.idle||0)+dt;
  if(h.phase==='sit'){
+  h.black=Math.max(0,h.black-dt*2.6);
   P.a+=((keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0))*dt*1.3;
   P.pitch+=((keys.ArrowUp?1:0)-(keys.ArrowDown?1:0))*dt;
-  P.a=h.face+clamp(wrap(P.a-h.face),-.26,.26);P.pitch=clamp(P.pitch,-.32,.28);
-  h.gap+=(DOOR_REST+.018*Math.sin(h.swing*.9)-h.gap)*(1-Math.exp(-dt*3));h.heard=Math.max(0,h.heard-.3*dt);
+  const low=foe?.visible&&!foe.unseen&&['come','look','aside'].includes(foe.seek?.step)&&roomOf[cell(foe)]===roomOf[idx(h.f.x,h.f.y)]?lengthTo(foe):0,k=1-Math.exp(-dt*2.2);
+  if(low){P.pitch+=(clamp(Math.atan2(.42-.884,Math.max(.7,low)),-.36,0)-P.pitch)*k;P.a+=clamp(wrap(Math.atan2(foe.y-P.y,foe.x-P.x)-P.a),-.3,.3)*k;if(!h.ajar){h.ajar=true;play('creak0',.16,.12,.82,.2,0,1700)}}
+  else if(closetHeld()&&foe)P.pitch+=(.03-P.pitch)*k;
+  P.a=h.face+clamp(wrap(P.a-h.face),-.26,.26);P.pitch=clamp(P.pitch,-.36,.28);
+  h.gap+=((low?.68:DOOR_REST)+.018*Math.sin(h.swing*.9)-h.gap)*(1-Math.exp(-dt*(low?1.6:3)));h.heard=Math.max(0,h.heard-.3*dt);
   return
  }
  const ease=1-Math.exp(-dt*4);
@@ -5953,7 +6599,7 @@ function heartTick(h,dt){
 }
 // His breath: muffled steps away from the wardrobe, close and hoarse at the gap.
 function breathTick(h,dt){
- const m=foe;if(!m||m.retiring||!h.placed&&h.phase==='in')return;
+ const m=foe;if(!m||m.retiring||!h.placed&&h.phase==='in'||closetHeld()&&h.phase!=='listen')return;
  const d=lengthTo(m),c=clamp((4.4-d)/3.55)**1.35*(m.visible?1:.45);
  h.air=(h.air??.2)-dt;if(h.air>0||c<.015)return;
  h.inhale=!h.inhale;const p=clamp(sideOf(m),-.6,.6),r=range(.93,1.05);
@@ -5984,7 +6630,7 @@ function seize(m,closet=false){
  hideLoss=closet;
  if(hide){P.a=hide.face;hide=null}
  caught=true;mapOpen=false;scareTime=0;
- P.a=Math.atan2(m.y-P.y,m.x-P.x);P.pitch=0;m.held=m.move=m.pounce=0;m.climb=0;m.backTurn=0;
+ P.a=Math.atan2(m.y-P.y,m.x-P.x);P.pitch=0;m.held=m.move=m.pounce=0;m.climb=0;m.backTurn=0;m.hop=0;m.leap=m.lit=null;
  m.lean=Math.random()<.5?-1:1;attackSound()
 }
 // The route to one point of the flat, cell by cell.
@@ -6019,45 +6665,143 @@ function prowl(dt){
  }
  const d=lengthTo(m);
  m.age+=dt;s.all+=dt;m.held=m.exposed=m.freeze=m.pounce=m.lightHold=0;
- if(!s.knows)m.bridge=false;
+ const peering=['listen','still','part','hush','again'].includes(s.step);m.bridge=!peering;if(!peering){m.snap=1;m.shade=0}
  gaitTick(m,dt);climbTick(m,dt,[]);
  m.visible=los(P.x,P.y,m.x,m.y);near=clamp(1-d/8)*(m.visible?.86:.55);
  if(m.age<m.still&&!s.knows){m.move=mix(m.move,0,clamp(dt*10));return}
  if(m.backTurn&&s.step!=='listen'){m.backTurn=0;m.flipT=.65}
  if(s.step==='come'){
   const inside=roomOf[cell(m)]===r.i,speed=s.knows?LV.speed*1.3:inside?1.28+.03*curLevel:Math.max(1.9,LV.speed*.72);
-  if(stroll(m,s,s.spot||front,speed,dt)){
-   if(s.spot){s.spot=null;s.step='look';s.t=range(.9,1.6)}
+  const ox=m.x,oy=m.y,there=stroll(m,s,s.spot||front,speed,dt);
+  // His head follows the road: he does not know yet where Mark is.
+  if(!s.knows){const mv=Math.hypot(m.x-ox,m.y-oy)>1e-4,to=mv?Math.atan2(m.y-oy,m.x-ox)+.3*Math.sin(s.all*2.3):m.eyeTo??0;m.eyeTo=turnTo(m.eyeTo??to,to,dt*3.4)}
+  if(there){
+   if(s.spot){s.spot=null;s.step='look';s.t=range(1.1,1.8);s.from=m.eyeTo??0;throatNear(m)}
    else if(s.knows){if(h.phase!=='in')seize(m,true);return}
    else if(h.phase==='sit'){
-    s.step='aside';s.t=0;play('drag',.2,.1,.85,.3)
+    s.step='aside';s.t=0;s.sc=0;m.eyeTo=undefined;crackle(m,.7)
    }
   }
-  if(s.all>26&&s.step==='come'&&!s.knows){calmDown(m)}
+  if(s.step==='come'&&!s.knows&&s.all>(m.visible?36:26)){if(m.visible)h.black=1;afterStart(m,'gone')}
   return
  }
  m.move=mix(m.move,0,clamp(dt*10));
- if(s.step==='look'){s.t-=dt;if(s.t<=0)s.step='come';return}
+ if(s.step==='look'){s.t-=dt;m.eyeTo=turnTo(m.eyeTo??0,s.from+1.15*Math.sin(s.t*3.6),dt*4.5);if(s.t<=0)s.step='come';return}
  s.t+=dt;
- // Out of sight of the gap the shadow turns into the face behind the hair.
  const at=(lat,near)=>{const k=closetPoint(f,-.72+near);m.x=k.x+Math.sin(h.face)*lat;m.y=k.y-Math.cos(h.face)*lat};
+ // He is under the door now. Nails go up the boards, and the face rises into the gap from below.
  if(s.step==='aside'){
-  at(.48*smooth01((s.t-.45)/.75),0);
-  if(s.t>1.35&&h.phase==='sit'){
-   s.step='listen';s.t=0;s.stay=Math.min(15,8+.35*curLevel+1.3*(f.uses-1));m.peer=peerLook<0?0:1;m.lean=1;m.backTurn=0;
+  const x=m.x,y=m.y;at(.3*smooth01((s.t-.1)/.7),0);footfalls(m,Math.hypot(m.x-x,m.y-y),true);
+  if(!s.sc&&s.t>.75){s.sc=1;play('scratch',.42*him(),.16,.86,.12,0,2600);play('creak1',.2,.1,.8,.2,.5,1800)}
+  if(s.t>1.5&&h.phase==='sit'){
+   s.step='listen';s.t=0;s.stay=Math.min(16,9+.35*curLevel+1.3*(f.uses-1));m.peer=peerLook<0?0:1;m.lean=1;m.backTurn=0;m.low=.95;m.bridge=false;m.arch=m.poseTime=0;
    h.phase='listen';h.t=0;h.mercy=0;h.heard=0;heartStart(h);closetRuns++;save('closet',closetRuns)
   }
   return
  }
- if(s.step==='part'){at(mix(s.lat,.48,smooth01(s.t/.8)),0);if(s.t>.85){m.peer=0;calmDown(m)}return}
- s.lat=-.012-.11*clamp((h.gap-.46)*2.2);at(mix(.48,s.lat,smooth01(s.t/1.5)),.05*Math.sin(s.t*1.15-1)+.022*Math.sin(s.t*2.9)+.09*h.shake);
- if(s.t>=s.stay){s.step='part';s.t=0;h.phase='sit';h.t=0}
+ s.lat=-.012-.11*clamp((h.gap-.46)*2.2);
+ const breathe=()=>at(s.lat,.05*Math.sin(s.all*1.15-1)+.022*Math.sin(s.all*2.9)+.09*h.shake);
+ if(s.step==='listen'){
+  // up in three pulls
+  const u=clamp((s.t-.15)/2.1);m.low=.95*(1-clamp((Math.floor(u*3)+smooth01((u*3%1)*1.5))/3));if(u>=1)m.low=0;
+  breathe();
+  if(s.t>=s.stay){s.step='still';s.t=0;m.low=0;h.phase='sit';h.t=0;h.heard=0}
+  return
+ }
+ // The heart is quiet. He stops breathing and listens to the silence.
+ if(s.step==='still'){
+  at(s.lat,.05*smooth01(s.t/1.2));
+  if(s.t>1.5){s.step='part';s.t=0;play('breathIn',.34*him(),.05,.84,.08,0,3800);crackle(m,.5)}
+  return
+ }
+ if(s.step==='part'){
+  at(s.lat,.05);m.low=.95*smooth01((s.t-.5)/1.25);
+  if(s.t<1.85)return;
+  const kind=nextEnd();if(kind==='again'){s.step='hush';s.t=0;m.unseen=true;return}
+  afterStart(m,kind);return
+ }
+ // Silence, no steps at all… and he is at the gap again.
+ if(s.step==='hush'){
+  if(s.t>2.1){s.step='again';s.t=0;m.unseen=false;h.shake=.75;h.gap=.8;m.wide=true;play('slam',.3*Math.max(.35,settings.scare*.01),.08,1.25,.1,0,2600);play('breathOut',.6*him(),.05,1.35,.05,.03,5200);jolt=Math.max(jolt,.5)}
+  return
+ }
+ if(s.step==='again'){
+  m.low=.95*(1-clamp(s.t/.11));at(-.02,.17);
+  if(s.t>.85){h.black=1;play('relay',.2,0,.8,.1);afterStart(m,'gone')}
+ }
 }
-function calmDown(m){
- m.peer=0;repel();dread=.22;grace=6;m.seek=null;
- if(hide&&hide.phase==='listen'){hide.phase='sit';hide.t=0}
- play('drag',.24,0,.8,.4);tell('Он уходит…',2.2)
+const turnTo=(a,b,k)=>{const d=Math.atan2(Math.sin(b-a),Math.cos(b-a));return a+clamp(d,-k,k)};
+// ---- After the heartbeat nobody is seen, only heard. Three endings, never the same one twice in a row.
+let lastEnd='';
+function nextEnd(){const o=['gone','knock','again'].filter(k=>k!==lastEnd&&(k!=='again'||closetRuns>1)),k=o[Math.random()*o.length|0];lastEnd=k;return k}
+// The sound of hands and feet along a road through the flat.
+function crawlSound(q,way,t,speed){
+ const at=l=>{const u=Math.min(way.length-1,l),a=way[u|0],b=way[Math.min(way.length-1,(u|0)+1)],k=u%1;return {x:mix(a%MW,b%MW,k)+.5,y:mix(a/MW|0,b/MW|0,k)+.5}};
+ let l=.2,i=0;for(;l<way.length-1;i++){
+  const o=at(l),hand=i%2===1,g=him()*(hand?.62:.78)*range(.85,1);
+  q.push({t,f:()=>sound((hand?'hand':'bare')+(Math.random()*4|0),g,o,range(.95,1.12))});
+  if(Math.random()<.2)q.push({t:t+.06,f:()=>sound('bone'+(Math.random()*3|0),g*.42,o,range(.8,1.1))});
+  if(Math.random()<.14)q.push({t:t+.08,f:()=>sound('board'+(Math.random()*4|0),g*.4,o,range(.86,1))});
+  const step=[.21,.43,.24,.39][i%4];l+=step;t+=step/speed
+ }
+ return t
 }
+// From the wardrobe to a place out of sight, best of all in another room.
+function roadAway(m){
+ const from=cell(m),f=new Int16Array(map.length);bfs(from,f);let c=from,top=-1e9;
+ for(let i=0;i<map.length;i++){if(map[i]||solid[i]||f[i]<1||f[i]>12)continue;const v=(roomOf[i]!==roomOf[from]?6:0)-Math.abs(f[i]-8)+Math.random();if(v>top){top=v;c=i}}
+ const way=[c];while(f[c]>0){let b=c;for(const k of [c-1,c+1,c-MW,c+MW])if(f[k]>=0&&f[k]<f[b])b=k;if(b===c)break;c=b;way.push(c)}
+ return way.reverse()
+}
+function afterStart(m,kind){
+ const h=hide,way=roadAway(m),q=[],e=way.at(-1),end={x:e%MW+.5,y:(e/MW|0)+.5};
+ m.peer=m.low=0;m.wide=false;m.seek=null;foe=departing=apparition=null;dread=.12;grace=2;h.phase='sit';h.t=0;h.heard=0;
+ let t=crawlSound(q,way,.35,2.1);
+ if(kind==='knock'){
+  // The steps die away. Then two knocks on the wall of the wardrobe itself: that is how the copy answers.
+  t+=1.9;const side=Math.random()<.5?-1:1;q.push({t,f:()=>{knocks(2,side*.75,0);h.shake=.45}});
+  t=crawlSound(q,way,t+1.7,3.5)+.3
+ }else{q.push({t:t+.35,f:()=>sound('slam',.9*him(),end,.86)});t+=1.3}
+ h.after={t:0,q,end:t,kind,beat:.5}
+}
+function afterTick(h,dt){
+ const a=h.after;a.t+=dt;
+ for(let i=a.q.length;i--;)if(a.q[i].t<=a.t)a.q.splice(i,1)[0].f();
+ // Mark's own heart slows down in the dark.
+ if((a.beat-=dt)<=0){const u=clamp(a.t/a.end);a.beat=mix(.74,1.25,u);play('heart',mix(.34,.14,u),0,1,0,0,420)}
+ if(a.t<a.end)return;
+ h.after=null;h.idle=0;lullStart();tell('Он ушёл. Можно выходить.',2.8)
+}
+// ---- Quiet time: he is really gone, the fear does not grow, and there is a road to the light.
+let lull=0,lightRoad=null,lightKind='',lightT=0;
+function findLight(){
+ const f=new Int16Array(map.length).fill(-1),q=[];
+ const add=i=>{if(!map[i]&&!solid[i]&&f[i]<0){f[i]=0;q.push(i)}};
+ for(let i=0;i<map.length;i++)if(!map[i]&&!rooms[roomOf[i]]?.blind&&L[i]>=BRIGHT+.02)add(i);
+ lightKind='Свет';
+ if(!q.length){lightKind='Выключатель';for(const l of lamps)if(!l.broken)for(let i=0;i<map.length;i++)if(roomOf[i]===l.room&&Math.hypot(i%MW+.5-l.ix,(i/MW|0)+.5-l.iy)<1.1)add(i)}
+ for(let i=0;i<q.length;i++)for(const k of [q[i]-1,q[i]+1,q[i]-MW,q[i]+MW])if(!map[k]&&!solid[k]&&f[k]<0){f[k]=f[q[i]]+1;q.push(k)}
+ lightRoad=f
+}
+const lightSteps=()=>{const c=hide?cell({x:hide.px,y:hide.py}):cell(P);if(!lightRoad)return -1;let n=lightRoad[c];if(n<0)for(const k of [c-1,c+1,c-MW,c+MW])if(lightRoad[k]>=0&&(n<0||lightRoad[k]<n))n=lightRoad[k];return n};
+function lullStart(){findLight();const n=lightSteps();lull=clamp((n<0?14:n)/1.79*1.5+8,15,48);lightT=.5}
+function lullTick(dt){
+ if(lull<=0)return;
+ if(foe||trip||unlocked){lull=0;return}
+ if(!hide||hide.idle>9)lull-=dt;
+ // A lamp may die on the way: then the light is farther, and there is more time.
+ if((lightT-=dt)<=0){lightT=.5;const was=lightSteps();findLight();const n=lightSteps();if(n>was+2)lull=Math.max(lull,n/1.79*1.4+3)}
+ if(lull>0)return;
+ lull=0;if(litHere())return;
+ const o=one(unseenCells(4,9));if(o)crawlSound(haunt.q,[o.i,o.i,o.i],.1,1.6);
+ tell('Он возвращается. Быстрее к свету!',2.6)
+}
+function lightText(){
+ const c=cell(P),n=lightSteps();if(n<0)return 'Свет отмечен на плане';
+ let k=c,x=P.x,y=P.y;for(let i=0;i<7;i++){let b=k,v=lightRoad[k]<0?1e6:lightRoad[k];for(const q of [k-1,k+1,k-MW,k+MW])if(lightRoad[q]>=0&&lightRoad[q]<v){v=lightRoad[q];b=q}if(b===k||i&&!los(P.x,P.y,b%MW+.5,(b/MW|0)+.5))break;k=b;x=b%MW+.5;y=(b/MW|0)+.5}
+ return lightKind+'　'+'↑↗→↘↓↙←↖'[(Math.round((Math.atan2(y-P.y,x-P.x)-P.a)/(PI/4))%8+8)%8]+'　'+Math.max(1,n)+' м'
+}
+const seekLight=()=>lull>0&&!hide&&!foe&&!trip&&!unlocked&&!litHere();
 // ---- the picture from inside: two raw boards with a gap between them
 let closetArt=false,slit=null;
 // The visible strip in pixels of the picture, with a margin for the glow of the lamps.
@@ -6137,7 +6881,7 @@ function resetGrid(){
 }
 function update(dt){
  if(state!=='play')return;
- elapsed+=dt;toastT-=dt;
+ elapsed+=dt;toastT-=dt;openT=Math.max(0,openT-dt);darkTick(dt);blink=Math.max(0,blink-dt);jolt=Math.max(0,jolt-dt*3.4);
  if(chargeT>0){chargeT-=dt;if(chargeT<=0)inrush=0}
  relief=Math.max(0,relief-dt);
  if(!caught){
@@ -6173,8 +6917,9 @@ function update(dt){
    footT=(run?.883:.766)*range(.966,1.034);
    shoe(run,tile,here&&!tile&&Math.abs(P.x-here.cx-.5)<1.08&&Math.abs(P.y-here.cy-.5)<.86)
   }
-  bob=mix(bob,move>0?(run?1:.63):0,dt*9)
+  bob=mix(bob,move>0?(run?1:.63):0,dt*9);hauntTick(dt,move)
  }
+ if(hide||mapOpen)hauntTick(dt,0);
  let ri=roomOf[cell(P)],r=rooms[ri];
  if(r&&!r.seen){
   r.seen=true;seenCount++;
@@ -6183,14 +6928,14 @@ function update(dt){
    if(curLevel===1)tell('У выключателей горят янтарные огоньки.',2)
   }
  }
- if(r?.blind&&!unlocked&&!trip){
+ if(r?.blind&&!unlocked&&!trip&&!hide){
   blindTime+=dt;
   if(!r.identified&&blindTime>1.26){
    r.identified=true;
    tell(r.branch?'Нет проводки. Назад к свету!':'Здесь нет выключателей. Ищи другой выход.',2.6)
   }
  }else blindTime=0;
- stalk(dt,ri);
+ lullTick(dt);stalk(dt,ri);
  reveal-=dt;grace-=dt;
  for(let l of lamps)l.broken=Math.max(0,l.broken-dt);
  if(!unlocked&&!trip){
@@ -6221,22 +6966,22 @@ function update(dt){
   if(!unlocked&&!trip){
    winT=!darkCount&&powerDraw<=capEff&&surgeT<=0?winT+dt:0;
    if(winT>=LV.hold){
-    unlocked=true;apparition=null;repel();play('lock',.57,sideOf(exitDoor),.92,.47);
-    tell(curLevel===10?'По ту сторону кто-то ждёт. Вспомни условный стук.':'Замок открыт. Выход отмечен на плане.',3.7)
+    unlocked=true;apparition=null;repel();openWay()
    }
   }
   if(!foe&&!trip){
-   let l=lightAt(P.x,P.y),dim=l<.235||(!firstSwitch&&ri===0&&!rooms[0].ok);
+   let l=lightAt(P.x,P.y),dim=!litHere();
    const running=bob>.78;
-   let rate=r?.blind?1.32:l<.078?(ri===-1?1.1:1):dim?.49:safeHere()?-1.76:-.36;
+   let rate=r?.blind?1.32:l<.078?(ri===-1?1.1:1):dim?.49:safeHere()?-1.76:-1;
    if(ri===0&&!firstSwitch&&lamps[0].lvl===1)rate=.24;
    if(running&&rate>0)rate*=1.12;
    if(grace>0&&rate>0)rate*=.6;
    if(hide)rate=1.05;
+   if((lull>0||hide?.after)&&rate>0)rate=0;
    if(unlocked)rate=-2;
    const before=dread;
    dread=clamp(dread+dt*rate/LV.dreadT);
-   if(before<.76&&dread>=.76&&relief<=0){play('limp',.0019*settings.pursuit,Math.random()<.5?-.69:.69,.76,.44,.04,710);relief=7}
+   if(before<.76&&dread>=.76&&relief<=0){play('swell',.0021*settings.haunt,0,range(.92,1.05),.1,0,900,null,.2);relief=7}
    if(dread>=1&&grace<=0)appear()
   }
  }
@@ -6253,7 +6998,7 @@ function update(dt){
   }
  }
  if(foe&&!caught){if(hide&&hide.phase!=='out')prowl(dt);else hunt(dt)}else if(!foe){if(departing)withdraw(dt);near=Math.max(0,near-2*dt)}
- if((settings.model===2||settings.model===1)&&!caught&&(foe||departing)&&dt>0)tenantTick(foe||departing,dt);
+ if((settings.model===2||settings.model===1)&&!caught&&(foe||departing||apparition)&&dt>0)tenantTick(foe||departing||apparition,dt);
  panic=clamp(dread*.49+near*.63+ovTimer*.18);
  soundTick(dt)
 }
@@ -6261,7 +7006,7 @@ function win(){
  if(!unlocked||state!=='play'||caught)return;
  if(curLevel<10){maxLevel=Math.max(curLevel+1,maxLevel);save('chapter',maxLevel)}
  else{lives=4;save('lives',4)}
- clearAudio();play('lock',.51,.09,.82,.32);
+ clearAudio();play('lock',.5,.09,1,.16);
  if(curLevel===3){knocks(2,-.08,.96);knocks(2,.4,2.21,true)}
 
  if(curLevel===10&&!endingTogether){knocks(2,.51,1.14,true);knocks(2,-.32,2.31,true);knocks(1,.62,3.9,true)}
@@ -6362,7 +7107,7 @@ function screenMenu(which){
  if(which==='pause')html=head(lv,'Пауза')+livesRow()+list(primary('Продолжить','resume'),button('Дневник Марка','log'),how,conf,button('Начать главу заново','retry'),esc);
  if(which==='lost'){
   if(gameOver)html=head(lv,'Квартира забрала тебя')+livesRow(0)+'<p class="copy">Утром соседи слышали, как в сорок седьмой кто-то стучал дважды и голосом Марка звал Лею.</p><p class="copy">Все четыре жизни потеряны. Игра начнётся с первой главы.</p>'+list(primary('Начать сначала · 01','restart'),esc);
-  else html=head(lv,'Он поймал тебя')+livesRow()+'<p class="copy"><b>'+(lives===1?'Осталась последняя жизнь.':'Осталось '+lives+' жизни из 4.')+'</b> '+(hideLoss?'Он услышал твоё сердце. Жми точно в такт ударам: промах стучит громче. А если он видел, как ты прячешься, шкаф не поможет.':trip?'Щиток не выдержал. Убавь свет клавишей Q, пока не истёк отсчёт. Дай сети остыть между нажатиями.':'Доберись до яркой лампы и смотри на него, пока он не начнёт пятиться. Ищи его и у пола, и над головой.')+'</p>'+list(primary('Ещё раз','retry'),button('Другая планировка','new'),esc)
+  else html=head(lv,'Он поймал тебя')+livesRow()+'<p class="copy"><b>'+(lives===1?'Осталась последняя жизнь.':'Осталось '+lives+' жизни из 4.')+'</b> '+(hideLoss?'Он услышал твоё сердце. Жми точно в такт ударам: промах стучит громче. А если он видел, как ты прячешься, шкаф не поможет.':trip?'Щиток не выдержал. Убавь свет клавишей Q, пока не истёк отсчёт. Дай сети остыть между нажатиями.':lossBack?'Он догнал тебя уже под лампой. Свет слепит его, только пока ты на него смотришь. Добежав, сразу обернись.':'Доберись до яркой лампы и смотри на него, пока он не начнёт пятиться. Ищи его и у пола, и над головой.')+'</p>'+list(primary('Ещё раз','retry'),button('Другая планировка','new'),esc)
  }
  if(which==='log'){
   const page=story[curLevel-1],previous=curLevel>1?'<p class="loglast">'+story[curLevel-2][2]+'</p>':'';
@@ -6377,10 +7122,10 @@ function screenMenu(which){
  if(which==='help')html=head('Квартира 47','Как выжить')+
   '<p class="copy">Освети все углы в комнатах с проводкой, чтобы открыть входную дверь. <b>План</b> покажет выключатели. Знак × появится там, где света нет. Цифра со знаком + покажет лишнюю нагрузку.</p>'+
   (touchMode?TOUCH_HELP:'<div class="lines"><span><kbd>WASD</kbd> <kbd>Shift</kbd></span><span>Идти и бежать</span><span>Мышь или <kbd>← ↑ ↓ →</kbd></span><span>Осмотреться</span><span><kbd>C</kbd></span><span>Выровнять взгляд</span><span><kbd>E</kbd> <kbd>Q</kbd></span><span>Ярче и тусклее</span><span><kbd>E</kbd></span><span>Открыть дверь</span><span><kbd>M</kbd> <kbd>J</kbd> <kbd>Esc</kbd></span><span>План, дневник и пауза</span></div>')+
-  '<p class="copy">В темноте взгляд задержит Жильца на пару секунд. Дойди до яркой лампы и <b>удерживай его в поле зрения</b>, пока он не попятится. Два быстрых щелчка резко поднимают нагрузку. При перегрузке сразу жми Q. Если выбило щиток, удерживай E. Запасной предохранитель один.</p><p class="copy"><b>В шкафу</b> можно спрятаться, пока он тебя не видит. Он подойдёт и будет слушать. Успокой сердце: '+(touchMode?'касайся экрана':'жми пробел или кнопку мыши')+' в такт ударам. Промах стучит громче, и он услышит.</p><p class="copy">На всю игру у тебя <b>4 жизни</b>. После четвёртой поимки придётся начать с первой главы.</p>'+navBack;
+  '<p class="copy">В темноте взгляд задержит Жильца на пару секунд. Добеги до яркой лампы и <b>сразу обернись</b>: со спины он достанет тебя и под лампой. Удерживай его в поле зрения, пока он не отступит. Два быстрых щелчка резко поднимают нагрузку. При перегрузке сразу жми Q. Если выбило щиток, удерживай E. Запасной предохранитель один.</p><p class="copy"><b>В шкафу</b> можно спрятаться, пока он тебя не видит. Он подойдёт и будет слушать. Успокой сердце: '+(touchMode?'касайся экрана':'жми пробел или кнопку мыши')+' в такт ударам. Промах стучит громче, и он услышит.</p><p class="copy">На всю игру у тебя <b>4 жизни</b>. После четвёртой поимки придётся начать с первой главы.</p>'+navBack;
  if(which==='options'){
   const slider=(name,k,min=0,max=100)=>'<label for="'+k+'">'+name+(k==='fov'?' <span class="warm" id="degrees">'+settings.fov+'°</span>':'')+'</label><input type="range" id="'+k+'" min="'+min+'" max="'+max+'" value="'+settings[k]+'">';
-  html=head('Квартира 47','Настройки')+'<div class="lines">'+slider('Общая громкость','volume')+slider('Свои шаги','steps')+slider('Шаги Жильца','pursuit')+slider('Скример','scare')+slider('Яркость','light')+slider('Угол обзора','fov',64,94)+slider('Чувствительность','sens')+
+  html=head('Квартира 47','Настройки')+'<div class="lines">'+slider('Общая громкость','volume')+slider('Свои шаги','steps')+slider('Шаги Жильца','pursuit')+slider('Шорохи вокруг','haunt')+slider('Скример','scare')+slider('Яркость','light')+slider('Угол обзора','fov',64,94)+slider('Чувствительность','sens')+
   '<label for="quality">Графика</label><select id="quality">'+['Быстрая','Обычная','Высокая'].map((s,i)=>'<option value="'+i+'" '+(settings.quality===i?'selected':'')+'>'+s+'</option>').join('')+'</select><label for="device">Управление</label><select id="device"><option value="0" '+(touchMode?'':'selected')+'>Компьютер</option><option value="1" '+(touchMode?'selected':'')+'>Телефон</option></select><label for="motion">Покачивание камеры</label><input type="checkbox" id="motion" '+(settings.motion?'checked':'')+'></div>'+
   button('Проверить звук','audio')+'<p class="soundcheck" id="soundStatus" role="status">Щелчок выключателя и шаг. Между действиями тихо.</p>'+'<div class="optlinks">'+button('На весь экран','fs')+'</div>'+navBack
  }
@@ -6418,7 +7163,7 @@ function begin(fresh=true,seed){
   genLevel(seed??(Math.random()*2147483646|0),curLevel);
   firstHunt=false;spare=true;resetT=0;reveal=0;buildWorld();
   $('story').textContent=storyLine;$('level').textContent=pair(curLevel)+' / 10　'+titles[curLevel-1];
-  play('lock',.435,.19,.96,.27);
+  play('lock',.4,.19,1,.2);
   if(audioError)tell('Звук недоступен. Проверь его в настройках.')
   else if(settings.volume===0)tell('Звук отключён в настройках игры.')
  }
@@ -6647,7 +7392,6 @@ addEventListener('keydown',e=>{
  if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Space','Tab'].includes(k))e.preventDefault();
  if(e.repeat||caught)return;
  if(listening()&&(k==='Space'||k==='KeyE'||k==='Enter')){heartPress();return}
- if(hide&&k==='KeyE'&&foe?.seek?.step==='part')return;
  keys[k]=true;
  if(k==='Escape'||k==='KeyP'){if(mapOpen&&k==='Escape'&&!locked)mapOpen=false;else pause()}
  if(k==='KeyJ'){pause();screenMenu('log');return}
@@ -6768,16 +7512,16 @@ function mobileHud(r,l,goal,warn,closet){
  label('roomLight',r&&!r.blind?Math.min(100,Math.floor((r.min+.00001)/THR*100))+'%':r?.identified?'×':'');
  $('roomLight').style.color=r?.ok?'var(--ok)':'';
  label('litCount',(required-darkCount)+'/'+required);
- label('phoneTask',winT>0&&!unlocked&&!trip?'Замок · '+Math.max(0,LV.hold-winT).toFixed(1)+' с':goal);
+ label('phoneTask',unlocked&&!trip&&!foe&&curLevel<10?wayText():seekLight()?lightText():winT>0&&!unlocked&&!trip?'Замок · '+Math.max(0,LV.hold-winT).toFixed(1)+' с':goal);
  label('mWatts',trip?'Выкл':powerDraw+'/'+capEff);
- label('mAnx',foe?(foe.held?'Замер':'Рядом'):departing&&departing.elapsedBack<2?'Уходит':Math.round(dread*100)+'%');
+ label('mAnx',foe?(foe.held&&!foe.lit?'Замер':foe.lit?.look>0&&dread<.995?Math.round(dread*100)+'%':'Рядом'):departing&&(departing.byLamp||departing.elapsedBack<2)?'Уходит':Math.round(dread*100)+'%');
  $('mPower').style.transform=$('load').style.transform;$('mFear').style.transform=$('anxiety').style.transform;
  $('fearReading').style.color=$('fear').style.color;$('powerReading').style.color=$('net').style.color;
  $('sprint').style.opacity=stamina<.965?1:0;$('sprintLeft').style.transform=$('run').style.transform;
  $('ui').classList.toggle('hasNotice',!!$('notice').textContent);
  const panel=$('actions'),plus=$('tplus'),minus=$('tminus'),steps=$('stepsLight');
  const door=l===exitDoor,light=!!l&&!door&&!trip&&!unlocked,choice=door&&unlocked&&curLevel===10&&!endingTogether&&!answering&&!trip;
- const wardrobe=!trip&&(closet||hide?.phase==='sit');
+ const wardrobe=!trip&&(closet||hide?.phase==='sit'&&!closetHeld());
  panel.hidden=!trip&&!light&&!door&&!wardrobe;
  if(panel.hidden)return;
  let title='',add=0,dec=false,inc=false,icon='plus',desc='Ярче',hold=false;
@@ -6868,25 +7612,28 @@ function hud(){
   attr($('tmap'),'aria-label',mapOpen?'Закрыть план':'План квартиры');
   $('tmap').hidden=!!trip||!!hide
  }
+ $('goal').classList.toggle('open',!!unlocked);$('phoneTask').classList.toggle('open',!!unlocked);
+ {const o=$('opened'),on=openT>0;if(on&&!o.classList.contains('on'))label('openedSub',curLevel===10?'По ту сторону кто-то ждёт. Вспомни условный стук.':'Возвращайся в прихожую и уходи');o.classList.toggle('on',on);$('ui').classList.toggle('opening',on)}
  $('plan').hidden=!mapOpen;if(mapOpen){plan();return}
  let r=rooms[roomOf[cell(P)]],l=focusedItem(),lit=lightAt(P.x,P.y);
- let status=lit<.07?'Темно':lit<.215||(!firstSwitch&&r===rooms[0]&&!r.ok)?'Полумрак':'Светло';
+ let status=lit<.07?'Темно':litHere()||lit>=BRIGHT&&r?.blind?'Светло':'Полумрак';
  label('place',r?themes[r.theme]:'Коридор');
  label('condition',r?.identified?'Нет проводки':status+(r&&!r.blind?'　·　'+Math.min(100,Math.floor((r.min+.00001)/THR*100))+'%':''));
  $('condition').style.color=r?.ok?'var(--ok)':'var(--amber)';
- let goal=unlocked?'Открой входную дверь':winT>0?'Дождись щелчка замка':!firstSwitch&&r===rooms[0]&&!r.ok?'Сделай торшер ярче':r&&!r.ok?'Освети все углы':'Найди тёмные комнаты';
+ let goal=unlocked?'Дверь отперта. Уходи!':winT>0?'Всё освещено. Замок отпирается…':!firstSwitch&&r===rooms[0]&&!r.ok?'Сделай торшер ярче':r&&!r.ok?'Освети все углы':'Найди тёмные комнаты';
  if(trip)goal=touchMode&&spare?'Замени предохранитель':'Свет погас';
  else if(!unlocked&&r?.identified&&!foe)goal=r.branch?'Беги обратно к свету':'Найди другой проход';
  else if(!unlocked&&!foe&&!darkCount&&surgeT>0)goal='Дождись конца просадки';
- else if(foe&&foe.lightHold>0)goal=foe.held?'Не отводи взгляд':'Посмотри на него';
+ else if(foe&&foe.lightHold>0)goal=foe.lit?.step==='loom'?'Он за спиной!':foe.held||foe.lit?.look>0?'Не отводи взгляд':'Обернись к нему';
  else if(foe&&foe.held)goal='Отступай к свету';
  else if(foe&&foe.age>1.35)goal=touchMode?'Отступай, глядя на него':'Смотри на него и отступай';
  else if(unlocked&&curLevel===10&&!endingTogether)goal='Найди Лею за дверью';
- if(hide)goal=listening()?'Успокой сердце':foe?(foe.seek?.knows?'Он видел тебя. Выходи!':'Сиди тихо'):departing?'Он уходит':'Затаись';
- label('objective',goal);label('progress',unlocked?'Выход отмечен на плане　·　M':winT?'Стабилизация　'+(LV.hold-winT).toFixed(1)+' с':'Освещено комнат　'+(required-darkCount)+' / '+required);
+ if(seekLight())goal='Тихо. Успей дойти до света';
+ if(hide)goal=listening()?'Успокой сердце':hide.after?'Слушай':closetHeld()?'Не шевелись':foe?(foe.seek?.knows?'Он видел тебя. Выходи!':'Сиди тихо'):departing?'Он уходит':'Затаись';
+ label('objective',goal);label('progress',unlocked?wayText():seekLight()?lightText():winT?'Дождись щелчка　'+(LV.hold-winT).toFixed(1)+' с':'Освещено комнат　'+(required-darkCount)+' / '+required);
  $('net').style.color=powerDraw>capEff?'var(--red)':'var(--amber)';
  $('fear').style.color=dread>.72?'var(--red)':'var(--ivory)';
- label('watts',trip?'ВЫКЛ':powerDraw+' / '+capEff);label('anx',foe?(foe.held?'ЗАМЕР':'РЯДОМ'):departing&&departing.elapsedBack<2?'УХОДИТ':Math.round(dread*100)+'%');
+ label('watts',trip?'ВЫКЛ':powerDraw+' / '+capEff);label('anx',foe?(foe.held&&!foe.lit?'ЗАМЕР':foe.lit?.look>0&&dread<.995?Math.round(dread*100)+'%':'РЯДОМ'):departing&&(departing.byLamp||departing.elapsedBack<2)?'УХОДИТ':Math.round(dread*100)+'%');
  $('load').style.transform='scaleX('+clamp(powerDraw/capEff)+')';$('anxiety').style.transform='scaleX('+dread+')';
  $('runbar').style.opacity=stamina<.965?.7:0;$('run').style.transform='scaleX('+stamina+')';
  const spot=hide||l?null:aimed(),closet=isCloset(spot);
@@ -6897,11 +7644,11 @@ function hud(){
  $('notice').style.color=warn?'var(--red)':'';
  $('notice').classList.toggle('voice',voiceOn&&toastT>0&&!warn&&!trip);
  label('story',storyLine);
- $('story').style.opacity=storyDelay<=0&&storyTime>0&&!foe&&!departing&&!trip&&toastT<=0&&!warn?1:0;
+ $('story').style.opacity=storyDelay<=0&&storyTime>0&&!foe&&!departing&&!hide?.after&&!trip&&toastT<=0&&!warn?1:0;
  if(touchMode){mobileHud(r,l,goal,warn,closet);return}
  let msg='';
  if(trip)msg=spare?'<strong>Запасной предохранитель</strong><br>Удерживай <kbd>E</kbd>　'+Math.floor(resetT*60)+'%':'<span class="warn">Предохранителей больше нет</span>';
- else if(hide)msg=hide.phase==='sit'?'<strong>В шкафу</strong><br><kbd>E</kbd> Выйти':'';
+ else if(hide)msg=hide.phase==='sit'&&!closetHeld()?'<strong>В шкафу</strong><br><kbd>E</kbd> Выйти':'';
  else if(closet)msg='<strong>Шкаф</strong><br><kbd>E</kbd> Спрятаться';
  else if(l===exitDoor&&unlocked&&curLevel===10){
   msg=answering?'<strong>За дверью тихо</strong>':endingTogether?'<strong>Лея</strong><br><kbd>E</kbd> Открыть':'<strong>Квартира 47</strong><br><kbd>Q</kbd> Постучать дважды　<kbd>E</kbd> Открыть сразу'
