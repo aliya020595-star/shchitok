@@ -4785,7 +4785,7 @@ const PEER=[
  {n:170,w:.0046,tilt:.08,x:-.038,fill:2,part:(u,q)=>u>.02&&u<.95?(u<.45?-.3:Math.min(.42,.9-u))*(.8+.4*q):q>.94&&u<.02?.42:0},
  {n:40,w:.0032,tilt:.1,x:-.004,fill:1.9,part:(u,q)=>0},
  {n:180,w:.0046,tilt:-.06,x:0,z:.075,fill:2.1,from:.5,part:(u,q)=>Math.abs(u)<.62?(u<0?-1:1)*(.62-.7*Math.abs(u))*(.75+.5*q):0},
- {n:120,w:.0046,tilt:.09,x:.05,z:.035,fill:1.15,part:(u,q)=>0}
+ {n:84,w:.0042,tilt:.09,x:.012,z:.165,fill:3.6,part:(u,q)=>0}
 ];
 let peerLook=2;const HAIR_GAIN=9;
 function classicNeighbor(m,mirage){
@@ -5002,7 +5002,7 @@ function classicNeighbor(m,mirage){
  const slip=strike?dir*(.012*strike.recoil-.009*clamp((scareTime-.65)*6)):0;
  const hx=mirage?m.side*(.001+.228*m.hide):(chestX+.052*dir*watch-.014*shoe+.018*shift)*(1-sc)*(1-lk)+slip+(look?look.x*dir+.007*shift:0);
  const lowHead=mix(shoulder-.2,shoulder+.18,flat)+.033*watch-.013*breath;
- const hz=mirage?(m.high?1.144:.797):mix(mix(shoulder+.12+.023*watch-.03*shove,lowHead,arch),eyeUp-.009+(strike?.019*strike.recoil:0)+lk*(.012*breath+(look?.z||0)),Math.max(sc,lk))-sunk;
+ const hz=mirage?(m.high?1.144:.797):mix(mix(shoulder+.12+.023*watch-.03*shove,lowHead,arch),eyeUp-.009+(strike?.019*strike.recoil:0)+lk*(.012*breath+(look?.z||0)*(over&&touchMode?.6:1)),Math.max(sc,lk))-sunk;
  const hy=mirage?.026:mix(.2+move*.044+.035*watch+.016*breath,.36+.019*shoe,archBody)-.037*sc;
  const raise=archBody*Math.min(.49,Math.atan2(eyeUp-hz,Math.max(.44,eyeFwd-hy)));
  const arc=Math.cos(raise),rise=Math.sin(raise);
@@ -5126,7 +5126,7 @@ function classicNeighbor(m,mirage){
    pts.push(hp(uu*.106+g[0]*lift,vv*.156+g[1]*lift,.112*dep+g[2]*lift))
   }
   // Upside down the hair falls away from the face; only a few wet locks stay on it.
-  if(over){if(i%5===4){if(Math.abs(Math.abs(u0)-.43)<.23&&i%15!==4)continue;pts.length=Math.round(steps*(.5+.4*q));ribbon(pts,look.w*.55,.0012);continue}pts.length=Math.max(4,Math.round(steps*(.2+.08*q)));pts.reverse();hang(pts,touchMode?8:12,.036+.02*q,100+i);ribbon(pts,look.w*(touchMode?1.5:1)*(.7+.7*q),.0014);continue}
+  if(over){if(i%4!==3){for(let k=0;k<pts.length;k++)for(let c=0;c<3;c++)pts[k][c]+=HW[c]*(.006+.016*q);ribbon(pts,look.w*(touchMode?1.5:1)*(.75+.7*q),.002);continue}pts.length=Math.max(4,Math.round(steps*(.2+.08*q)));pts.reverse();hang(pts,touchMode?9:13,.034+.034*q,100+i);ribbon(pts,look.w*(touchMode?1.5:1)*(.8+.7*q),.001);continue}
   if(look){
    // Strands over the face: which of them part, and how far, depends on the look.
    for(let k=0;k<pts.length;k++){
@@ -6574,7 +6574,7 @@ function enterCloset(f){
  if(hide.seen)tell('Он видел тебя. Шкаф не спасёт!',2.6)
 }
 // He is right behind the door, or has only just crawled away: it is too early to come out.
-const closetHeld=()=>!!hide&&(!!hide.after||foe?.seek?.step==='aside'&&foe.seek.t>.4||['listen','still','part','hush','again'].includes(foe?.seek?.step));
+const closetHeld=()=>!!hide&&(!!hide.after||foe?.seek?.step==='aside'&&foe.seek.t>.4||['listen','still','part'].includes(foe?.seek?.step));
 function leaveCloset(){
  if(!hide||hide.phase!=='sit')return;
  if(closetHeld()){tell(foe?.seek?.step==='aside'?'Слишком тихо. Подожди.':'Рано. Он ещё рядом.',1.5);return}
@@ -6618,7 +6618,7 @@ function closetTick(dt){
   if(low)P.pitch+=(clamp(Math.atan2(.42-.884,Math.max(.7,low)),-.36,0)-P.pitch)*k;
   else if(foe&&(closetHeld()||foe.seek?.step==='aside'))P.pitch+=(.03-P.pitch)*k;
   P.a=h.face+clamp(wrap(P.a-h.face),-.26,.26);P.pitch=clamp(P.pitch,-.36,.28);
-  gripTick(h,dt);h.gap+=((h.pull?.6:DOOR_REST)+.012*Math.sin(h.swing*.9)-h.gap)*(1-Math.exp(-dt*(h.pull?2.4:3)));h.heard=Math.max(0,h.heard-.3*dt);
+  gripTick(h,dt);h.gap+=(DOOR_REST+.012*Math.sin(h.swing*.9)-h.gap)*(1-Math.exp(-dt*3));h.heard=Math.max(0,h.heard-.3*dt);
   return
  }
  const ease=1-Math.exp(-dt*4);
@@ -6628,13 +6628,13 @@ function closetTick(dt){
 // The heart game: a line of heartbeats runs to a mark, press in time with every beat.
 // A beat missed or pressed at the wrong moment is louder, and he hears it.
 const heartWindow=()=>.172-.0052*curLevel;
-function heartStart(h){h.clock=0;h.beats=[];h.nextBeat=1.75;h.free=2;h.flash=0;h.good=0;h.bad=0;h.pulse=0}
+function heartStart(h){h.clock=0;h.beats=[];h.nextBeat=1.15;h.free=1;h.flash=0;h.good=0;h.bad=0;h.pulse=0}
 function heartPress(){
  const h=hide;if(!listening()||caught)return;
  let b=null;for(const q of h.beats)if(!q.done&&(!b||Math.abs(q.t-h.clock)<Math.abs(b.t-h.clock)))b=q;
- if(b&&Math.abs(b.t-h.clock)<=heartWindow()){b.done=1;h.heard=Math.max(0,h.heard-.09);h.good=1;return}
+ if(b&&Math.abs(b.t-h.clock)<=heartWindow()){b.done=1;h.heard=Math.max(0,h.heard-.12);h.good=1;return}
  h.bad=1;if(h.free>0||h.mercy>0)return;
- h.heard+=.15;h.shake=Math.max(h.shake,.22);play('heart',.72,0,.9,.18,0,900)
+ h.heard+=.22;h.shake=Math.max(h.shake,.22);play('heart',.72,0,.9,.18,0,900)
 }
 function heartTick(h,dt){
  const n=curLevel,w=heartWindow();
@@ -6646,16 +6646,16 @@ function heartTick(h,dt){
   if(!b.done&&b.t+w<h.clock){
    b.done=-1;if(h.free>0){h.free--;continue}
    if(h.mercy>0)continue;
-   h.heard+=.3;h.shake=Math.max(h.shake,.2);play('heart',.8,0,.86,.2,0,1100)
+   h.heard+=.5;h.shake=Math.max(h.shake,.2);play('heart',.8,0,.86,.2,0,1100)
   }else if(b.done===1&&!b.paid&&b.t+w<h.clock){b.paid=true;if(h.free>0)h.free--}
  }
- gripTick(h,dt);h.gap+=((h.strikes||h.pull?.6:DOOR_REST)+.02*Math.sin(h.swing*.9)-h.gap)*(1-Math.exp(-dt*(h.gap>.6?1.1:3)));
+ gripTick(h,dt);h.gap+=(DOOR_REST+.02*Math.sin(h.swing*.9)-h.gap)*(1-Math.exp(-dt*(h.gap>.6?1.1:3)));
  if(h.heard<1)return;
  h.strikes++;
  if(h.strikes>1){seize(foe,true);return}
- h.heard=.34;h.gap=.92;h.shake=1;h.mercy=1.7;h.bad=0;if(foe?.seek)foe.seek.t-=1.7;
- play('slam',.46*Math.max(.35,settings.scare*.01),.1,1.1,.2,0,3000);play('creak1',.45,.2,.86,.3,.05);play('throat2',.5,0,.84,.2,.12);
- tell('Он дёрнул дверцу! Успокой сердце.',2.4)
+ h.heard=.3;h.gap=.3;h.shake=1;h.mercy=1;h.bad=0;if(foe?.seek)foe.seek.t-=.9;
+ play('slam',.46*Math.max(.35,settings.scare*.01),.1,1.1,.2,0,3000);play('hand2',.7,.1,.8,.2,.02);play('throat2',.5,0,.84,.2,.12);
+ tell('Он услышал стук. Ещё раз, и откроет!',2.4)
 }
 // His breath: muffled steps away from the wardrobe, close and hoarse at the gap.
 function breathTick(h,dt){
@@ -6715,43 +6715,31 @@ function prowl(dt){
  const m=foe,h=hide,f=h.f,r=rooms[roomOf[idx(f.x,f.y)]],front=closetPoint(f,-.72);
  let s=m.seek;
  if(!s){
-  s=m.seek={step:'come',t:0,all:0,knows:h.seen,spot:null,goal:-1};
-  // A wardrobe used before is checked first.
-  if(!s.knows&&f.uses<3){
-   const way=new Int16Array(map.length);bfs(cell(front),way);
-   const free=r.cells.filter(c=>!solid[c]&&way[c]>=0&&Math.hypot(c%MW+.5-front.x,(c/MW|0)+.5-front.y)>1.5);
-   const side=c=>(c%MW+.5-front.x)*f.d[1]-((c/MW|0)+.5-front.y)*f.d[0],spot=c=>({x:c%MW+.5,y:(c/MW|0)+.5});
-   if(free.length){
-    const c=free[Math.random()*free.length|0],over=free.filter(o=>side(o)*side(c)<-.3&&Math.hypot(o%MW-c%MW,(o/MW|0)-(c/MW|0))<4.6);
-    s.spot=spot(c);if(over.length)s.next=spot(over[Math.random()*over.length|0])
-   }
-  }
+  s=m.seek={step:'come',t:0,all:0,knows:h.seen,goal:-1};
  }
  const d=lengthTo(m);
  m.age+=dt;s.all+=dt;m.held=m.exposed=m.freeze=m.pounce=m.lightHold=0;
- const peering=['listen','still','part','hush','again'].includes(s.step);m.bridge=!peering;if(!peering){m.snap=1;m.shade=0}
+ const peering=['listen','still','part'].includes(s.step);m.bridge=!peering;if(!peering){m.snap=1;m.shade=0}
  gaitTick(m,dt);climbTick(m,dt,[]);
  m.visible=los(P.x,P.y,m.x,m.y);near=clamp(1-d/8)*(m.visible?.86:.55);
  if(m.age<m.still&&!s.knows){m.move=mix(m.move,0,clamp(dt*10));return}
  if(m.backTurn&&s.step!=='listen'){m.backTurn=0;m.flipT=.65}
  if(s.step==='come'){
-  const inside=roomOf[cell(m)]===r.i,speed=s.knows?LV.speed*1.3:inside?1.28+.03*curLevel:Math.max(1.9,LV.speed*.72);
-  const ox=m.x,oy=m.y,there=stroll(m,s,s.spot||front,speed,dt);
+  const inside=roomOf[cell(m)]===r.i,speed=s.knows?LV.speed*1.3:inside?1.75+.04*curLevel:Math.max(2.5,LV.speed*.95);
+  const ox=m.x,oy=m.y,there=stroll(m,s,front,speed,dt);
   // His head follows the road: he does not know yet where Mark is.
   if(!s.knows){const mv=Math.hypot(m.x-ox,m.y-oy)>1e-4,to=mv?Math.atan2(m.y-oy,m.x-ox)+.3*Math.sin(s.all*2.3):m.eyeTo??0;m.eyeTo=turnTo(m.eyeTo??to,to,dt*3.4)}
   if(there){
-   if(s.next){s.spot=s.next;s.next=null;crackle(m,.4)}
-   else if(s.spot){s.spot=null;s.step='look';s.t=range(1.1,1.8);s.from=m.eyeTo??0;throatNear(m)}
+   if(!s.knows&&h.phase!=='sit'){}
    else if(s.knows){if(h.phase!=='in')seize(m,true);return}
    else if(h.phase==='sit'){
-    s.step='aside';s.t=0;s.sc=0;s.kind=nextCome();s.q=[];m.eyeTo=undefined;crackle(m,.7);if(s.kind===2)s.gone=crawlSound(s.q,roadAway(m),.3,1.9)
+    s.step='aside';s.t=0;s.sc=0;s.kind=nextCome();s.q=[];m.eyeTo=undefined;crackle(m,.7);if(s.kind===2){crawlSound(s.q,roadAway(m),.25,2.6);s.q=s.q.filter(o=>o.t<1.5)}
    }
   }
-  if(s.step==='come'&&!s.knows&&s.all>(m.visible?36:26)){if(m.visible)h.black=1;afterStart(m,'gone')}
+  if(s.step==='come'&&!s.knows&&s.all>(m.visible?22:18)){if(m.visible)h.black=1;afterStart(m)}
   return
  }
  m.move=mix(m.move,0,clamp(dt*10));
- if(s.step==='look'){s.t-=dt;m.eyeTo=turnTo(m.eyeTo??0,s.from+1.15*Math.sin(s.t*3.6),dt*4.5);if(s.t<=0)s.step='come';return}
  s.t+=dt;
  const at=(lat,near)=>{const k=closetPoint(f,-.72+near);m.x=k.x+Math.sin(h.face)*lat;m.y=k.y-Math.cos(h.face)*lat};
  // He is at the door now. Silence, and then one of the three.
@@ -6761,28 +6749,27 @@ function prowl(dt){
   let ready=1.5;
   if(s.kind===2){
    // His back closes the gap, the steps go on and die away. The gap stays black.
-   if(s.t<.75){at(.5*smooth01(s.t/.7),.04);footfalls(m,Math.hypot(m.x-x,m.y-y),true)}
+   if(s.t<.5){at(.5*smooth01(s.t/.5),.04);footfalls(m,Math.hypot(m.x-x,m.y-y),true)}
    else{m.peer=1;m.low=0;m.murk=1;m.bridge=false;m.arch=m.poseTime=0;m.lean=1;m.unseen=false;at(-.012,.05);near=.12}
-   ready=s.gone+1.5
+   ready=2
   }else{
-   at(.42*smooth01((s.t-.1)/.7),0);footfalls(m,Math.hypot(m.x-x,m.y-y),true);
-   if(s.t>.85)m.unseen=true;
+   at(.42*smooth01(s.t/.45),0);footfalls(m,Math.hypot(m.x-x,m.y-y),true);
+   if(s.t>.5)m.unseen=true;
    if(s.kind===0){
-    // fingers from below, one by one; then the door goes towards him
-    ready=3.7;if(s.t>1.7)h.grip=1;
-    for(let i=0;i<4;i++)cue(1.75+i*.2,()=>play('bone'+(i%3),.3*him(),.14,range(1.15,1.4),.1,0,3600));
-    cue(3,()=>{h.pull=1;h.shake=.2;play('creak0',.34,.14,.74,.2,0,2600)})
+    // fingers from below, one by one, lie down on the edge of the door and stay there
+    ready=1.6;if(s.t>.6)h.grip=1;
+    for(let i=0;i<4;i++)cue(.65+i*.15,()=>play('bone'+(i%3),.3*him(),.14,range(1.15,1.4),.1,0,3600))
    }else{
     // nails up the side, the weight on the lid
-    ready=4;const w=him();
-    cue(.95,()=>{play('scratch',.4*w,.55,.92,.12,0,2800);h.shake=.16});cue(1.6,()=>play('hand1',.5*w,.42,.84,.14,0,1500));
-    cue(2.05,()=>{play('hand2',.55*w,.2,.78,.14,0,1200);h.shake=.3});cue(2.45,()=>{play('creak1',.34,.05,.66,.2,0,1500);play('bare1',.6*w,-.12,.74,.14,.1,900)});
-    cue(3.15,()=>{play('board1',.5*w,0,.7,.16,0,1300);play('bone1',.34*w,0,.8,.1,.25,2600);h.shake=.18})
+    ready=1.75;const w=him();
+    cue(.35,()=>{play('scratch',.4*w,.55,.92,.12,0,2800);h.shake=.16});cue(.65,()=>play('hand1',.5*w,.42,.84,.14,0,1500));
+    cue(.85,()=>{play('hand2',.55*w,.2,.78,.14,0,1200);h.shake=.3});cue(1.1,()=>{play('creak1',.34,.05,.66,.2,0,1500);play('bare1',.6*w,-.12,.74,.14,.1,900)});
+    cue(1.45,()=>{play('board1',.5*w,0,.7,.16,0,1300);play('bone1',.34*w,0,.8,.1,.25,2600);h.shake=.18})
    }
   }
   if(s.t>ready&&h.phase==='sit'){
-   s.step='listen';s.t=0;s.stay=Math.min(16,9+.35*curLevel+1.3*(f.uses-1));m.peer=peerLook<0?0:1;m.lean=1;m.backTurn=0;m.over=s.kind===1?1:0;m.murk=s.kind===2?1:0;m.low=s.kind===2?0:.95;m.unseen=false;m.bridge=false;m.arch=m.poseTime=0;
-   h.phase='listen';h.t=0;h.mercy=0;h.heard=0;heartStart(h);closetRuns++;save('closet',closetRuns)
+   s.step='listen';s.t=0;s.stay=Math.min(9,5.9+.2*curLevel+.6*(f.uses-1));m.peer=peerLook<0?0:1;m.lean=1;m.backTurn=0;m.over=s.kind===1?1:0;m.murk=s.kind===2?1:0;m.low=s.kind===2?0:.95;m.unseen=false;m.bridge=false;m.arch=m.poseTime=0;
+   h.phase='listen';h.t=0;h.mercy=0;h.heard=0;heartStart(h);closetRuns++;save('closet',closetRuns);if(closetRuns<4)tell('Он не видит тебя. Он слушает.',2.6)
   }
   return
  }
@@ -6791,41 +6778,28 @@ function prowl(dt){
  if(s.step==='listen'){
   // up in three pulls
   if(s.kind===2){
-   // The blackness opens its eyes, shuts them, and opens them again.
-   const v=s.t;m.low=0;m.murk=v<.12?1:v<.42?.25:v<.6?1:mix(.55,0,smooth01((v-.6)/1.3));if(s.bl!==1&&v>.6){s.bl=1;play('breathIn',.4*him(),.04,.86,.06,0,3800)}
-   breathe();if(v<s.stay)return
+   m.low=0;m.murk=1-smooth01((s.t-.25)/.9);if(!s.bl){s.bl=1;play('breathIn',.42*him(),.04,.86,.06,.1,3800)}
+   breathe();if(s.t<s.stay)return
   }
-  const u=clamp((s.t-.15)/2.1);m.low=.95*(1-clamp((Math.floor(u*3)+smooth01((u*3%1)*1.5))/3));if(u>=1)m.low=0;
+  const u=clamp((s.t-.05)/1.1);m.low=.95*(1-clamp((Math.floor(u*3)+smooth01((u*3%1)*1.5))/3));if(u>=1)m.low=0;
   breathe();
   if(s.t>=s.stay){s.step='still';s.t=0;m.low=m.murk=0;h.phase='sit';h.t=0;h.heard=0}
   return
  }
  // The heart is quiet. He stops breathing and listens to the silence.
  if(s.step==='still'){
-  at(s.lat,.05*smooth01(s.t/1.2));
-  if(s.t>1.5){s.step='part';s.t=0;h.grip=0;play('breathIn',.34*him(),.05,.84,.08,0,3800);crackle(m,.5)}
+  at(s.lat,.05*smooth01(s.t/.5));
+  if(s.t>.5){s.step='part';s.t=0;h.grip=0;play('breathIn',.34*him(),.05,.84,.08,0,3800);crackle(m,.5)}
   return
  }
  if(s.step==='part'){
-  at(s.lat,.05);m.low=.95*smooth01((s.t-.5)/1.25);
-  if(s.t<1.85)return;
-  const kind=nextEnd();if(kind==='again'){s.step='hush';s.t=0;h.pull=0;m.over=0;m.unseen=true;return}
-  afterStart(m,kind);return
- }
- // Silence, no steps at all… and he is at the gap again.
- if(s.step==='hush'){
-  if(s.t>2.1){s.step='again';s.t=0;m.unseen=false;h.shake=.75;h.gap=.8;m.wide=true;play('slam',.3*Math.max(.35,settings.scare*.01),.08,1.25,.1,0,2600);play('breathOut',.6*him(),.05,1.35,.05,.03,5200);jolt=Math.max(jolt,.5)}
-  return
- }
- if(s.step==='again'){
-  m.low=.95*(1-clamp(s.t/.11));at(-.02,.17);
-  if(s.t>.85){h.black=1;play('relay',.2,0,.8,.1);afterStart(m,'gone')}
+  at(s.lat,.05);m.low=.95*smooth01((s.t-.1)/.75);
+  if(s.t<.9)return;
+  afterStart(m);return
  }
 }
 const turnTo=(a,b,k)=>{const d=Math.atan2(Math.sin(b-a),Math.cos(b-a));return a+clamp(d,-k,k)};
-// ---- After the heartbeat nobody is seen, only heard. Three endings, never the same one twice in a row.
-let lastEnd='';
-function nextEnd(){const o=['gone','knock','again'].filter(k=>k!==lastEnd&&(k!=='again'||closetRuns>1)),k=o[Math.random()*o.length|0];lastEnd=k;return k}
+// ---- After the heartbeat nobody is seen, only heard: he crawls off quickly and does not come back.
 // The sound of hands and feet along a road through the flat.
 function crawlSound(q,way,t,speed){
  const at=l=>{const u=Math.min(way.length-1,l),a=way[u|0],b=way[Math.min(way.length-1,(u|0)+1)],k=u%1;return {x:mix(a%MW,b%MW,k)+.5,y:mix(a/MW|0,b/MW|0,k)+.5}};
@@ -6845,16 +6819,15 @@ function roadAway(m){
  const way=[c];while(f[c]>0){let b=c;for(const k of [c-1,c+1,c-MW,c+MW])if(f[k]>=0&&f[k]<f[b])b=k;if(b===c)break;c=b;way.push(c)}
  return way.reverse()
 }
-function afterStart(m,kind){
+function afterStart(m){
  const h=hide,way=roadAway(m),q=[],e=way.at(-1),end={x:e%MW+.5,y:(e/MW|0)+.5};
- clearPeer(m);h.pull=0;h.grip=0;m.seek=null;foe=departing=apparition=null;dread=.12;grace=2;h.phase='sit';h.t=0;h.heard=0;
- let t=crawlSound(q,way,.35,2.1);
- if(kind==='knock'){
-  // The steps die away. Then two knocks on the wall of the wardrobe itself: that is how the copy answers.
-  t+=1.9;const side=Math.random()<.5?-1:1;q.push({t,f:()=>{knocks(2,side*.75,0);h.shake=.45}});
-  t=crawlSound(q,way,t+1.7,3.5)+.3
- }else{q.push({t:t+.35,f:()=>sound('slam',.9*him(),end,.86)});t+=1.3}
- h.after={t:0,q,end:t,kind,beat:.5}
+ clearPeer(m);h.grip=0;m.seek=null;foe=departing=apparition=null;dread=.12;grace=2;h.phase='sit';h.t=0;h.heard=0;
+ crawlSound(q,way,.1,3.2);
+ // Mark may come out while the last steps are still dying away far off.
+ for(const o of q)if(o.t>2)later(o.t,o.f);
+ if(Math.random()<.5)later(3.1,()=>sound('slam',.8*him(),end,.86));
+ const t=2;
+ h.after={t:0,q:q.filter(o=>o.t<=2),end:t,beat:.5}
 }
 function afterTick(h,dt){
  const a=h.after;a.t+=dt;
@@ -6974,8 +6947,8 @@ function gripView(h){
  c.hidden=false;if(c.width!==520)c.width=c.height=520;
  const g=c.getContext('2d'),X=62;g.clearRect(0,0,520,520);
  for(let i=0;i<4;i++){
-  const u=smooth01((t-i*.2)/.52);if(u<=0)continue;
-  const a=fingerArt[i],tug=h.pull?5+2*Math.sin(h.swing*2.1+i):2*Math.sin(h.swing*3+i*1.7),x=X-(1-u)*(a.width-46)-tug,y=26+i*92+(1-u)*46+[8,0,3,12][i],rot=[-.085,-.02,.045,.13][i]+.02*Math.sin(h.swing*1.3+i);
+  const u=smooth01((t-i*.15)/.36);if(u<=0)continue;
+  const a=fingerArt[i],tug=2*Math.sin(h.swing*3+i*1.7),x=X-(1-u)*(a.width-46)-tug,y=26+i*92+(1-u)*46+[8,0,3,12][i],rot=[-.085,-.02,.045,.13][i]+.02*Math.sin(h.swing*1.3+i);
   g.save();g.beginPath();g.rect(X-30,0,560,520);g.clip();g.translate(X,y+42);g.rotate(rot);g.translate(-X,-42);
   g.drawImage(a,x-44,-20);g.restore()
  }
