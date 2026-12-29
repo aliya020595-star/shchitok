@@ -34,6 +34,12 @@
 #panels{z-index:5;display:flex;align-items:safe center;padding:calc(var(--vh)*6) calc(var(--vw)*8.15);overflow:auto}
 #panels.dim{background:linear-gradient(90deg,rgba(4,6,7,.99),rgba(4,6,7,.85) 40%,rgba(2,4,5,.53));backdrop-filter:blur(6px)}
 #sheet{position:relative;max-width:100%;animation:appear .46s ease-out both}
+#panels.taken{background:#020303;backdrop-filter:none}
+#panels.taken #sheet{animation:none}
+#panels.taken #sheet h2{animation:emerge 2.4s cubic-bezier(.3,.1,.3,1) both;max-width:14em;text-wrap:balance}
+#panels.taken #sheet>:not(h2){animation:late .9s 1.5s ease-out both}
+@keyframes emerge{from{opacity:0;filter:blur(9px);letter-spacing:.05em}35%{opacity:.25}to{opacity:1;filter:none;letter-spacing:-.025em}}
+@keyframes late{from{opacity:0}to{opacity:1}}
 @keyframes appear{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 h1,h2,p{margin:0;font-weight:400}
 h1{font:400 min(calc(var(--vw)*11.15),calc(var(--vh)*21))/.97 var(--serif);letter-spacing:.066em;margin:.12em 0 0 -.047em;color:#eee1c5;background:linear-gradient(180deg,#fff8e6 10%,#d4c3a4);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 3px 13px #110c06aa)}
@@ -338,6 +344,8 @@ button.install:hover{border-color:var(--amber)}
 /* the lit edge of each door, as thick as the board */
 .leaf:after{content:"";position:absolute;top:0;bottom:0;width:calc(var(--vw)*1.25);opacity:var(--lit);background:linear-gradient(90deg,#d9a86c,#7a4c2b 60%,#2d1a0e)}
 #leafL:after{right:0;transform:scaleX(-1)}#leafR:after{left:0}
+#grip{position:absolute;z-index:2;left:calc(var(--vw)*-1.95);top:51.5%;width:calc(var(--vw)*16);height:calc(var(--vw)*16)}#grip[hidden]{display:none}
+@media(max-height:570px){#grip{top:45.5%}}
 #closetBlack{position:absolute;inset:0;background:#020101;opacity:0}
 #hold{position:absolute;left:50%;bottom:6.3%;transform:translateX(-50%);width:min(calc(var(--vw)*46),460px);text-align:center;text-shadow:0 1px 4px #000,0 0 12px #000}
 #holdName{font:400 clamp(20px,calc(var(--vw)*1.8),33px)/1.2 var(--serif)}
@@ -363,7 +371,7 @@ body.touch #holdName{display:none}
    <div id="studyTools"><button id="studySlow" aria-pressed="false">Замедлить</button><button id="studySwap"></button></div></footer>
  </section>
  <canvas id="view" aria-label="Квартира"></canvas><div id="fog"></div><div id="veil"></div>
- <div id="closet" hidden><div id="closetIn"><div class="leaf" id="leafL"></div><div class="leaf" id="leafR"></div></div><div id="closetBlack"></div></div>
+ <div id="closet" hidden><div id="closetIn"><div class="leaf" id="leafL"></div><div class="leaf" id="leafR"><canvas id="grip" hidden></canvas></div></div><div id="closetBlack"></div></div>
  <div id="ui" hidden>
   <div id="goal"><div class="eyebrow" id="level"></div><div id="objective"></div><div id="progress"></div><div id="hudLives" class="lives" aria-label="Жизни"></div></div>
   <div id="location"><strong id="place"></strong><div id="condition" class="tag"></div></div>
@@ -498,7 +506,15 @@ let lives=clamp(saved('lives',4)|0,1,4),gameOver=false,livesShown=-1;
 const HEART='<path d="M12 21s-8-5.1-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.9-8 11-8 11z"/>';
 function livesHTML(n=lives){let h='';for(let i=0;i<4;i++)h+='<svg viewBox="0 0 24 24"'+(i<n?'':' class="gone"')+'>'+HEART+'</svg>';return h}
 const livesRow=(n=lives)=>'<div class="lives" role="img" aria-label="Жизни: '+n+' из 4">'+livesHTML(n)+'</div>';
+// Every capture has its own words, never the same ones twice in a row. The last life has the last ones.
+const TAKEN=['Квартира тебя запомнила','Он теперь знает твои шаги','Здесь стало на один стук больше','Темнота тебя узнала','В сорок седьмой снова тихо'];
+let takenBag=[],takenLine=saved('taken',-1)|0;
+function nextTaken(){
+ if(!takenBag.length){takenBag=TAKEN.map((_,i)=>i).sort(()=>Math.random()-.5);if(takenBag.at(-1)===takenLine)takenBag.unshift(takenBag.pop())}
+ takenLine=takenBag.pop();save('taken',takenLine)
+}
 function loseLife(){
+ nextTaken();
  lives--;gameOver=lives<=0;
  if(gameOver){lives=4;maxLevel=1;save('chapter',1)}
  save('lives',lives)
@@ -3404,13 +3420,13 @@ function tenantTick(m,dt){
   r[key]+=r[rate]*dt
  };
  const dx=m.x-r.x,dy=m.y-r.y,speed=m.peer||m.seek?.step==='listen'?0:Math.hypot(dx,dy)/Math.max(.001,dt);
- const flee=!!m.fleeing,track=speed>.09?Math.atan2(dy,dx)+(m.retiring&&!flee||m.lit&&m.lit.step!=='rush'?PI:0):gaze;
+ const flee=!!m.fleeing,lying=backing(m)&&m.lie!==undefined,track=lying?m.lie:speed>.09?Math.atan2(dy,dx)+(m.retiring&&!flee||m.lit&&m.lit.step!=='rush'?PI:0):gaze;
  {const k=speed>.02?Math.min(1.25,speed/1.5)/Math.hypot(dx,dy):0;r.vx=follow(r.vx||0,dx*k,6.5);r.vy=follow(r.vy||0,dy*k,6.5)}
  r.x=m.x;r.y=m.y;r.clock+=dt;
  r.gaze+=wrap(gaze-r.gaze);
  // Running away he turns his whole body where he is going, the shorter way round and without swinging back.
  let direction=wrap(track-r.gaze);
- if(flee)direction=speed>.09?direction+TAU*Math.round((r.turn-direction)/TAU):r.turn;else direction=clamp(direction,-1.14,1.14)*(m.retiring?.36:m.lit?.3:.76);
+ if(flee)direction=speed>.09?direction+TAU*Math.round((r.turn-direction)/TAU):r.turn;else direction=lying?clamp(direction,-1.45,1.45):clamp(direction,-1.14,1.14)*(m.retiring?.36:m.lit?.3:.76);
  r.turn=follow(r.turn,direction,flee?7:9);
  const target=r.gaze+r.turn+.117*d*(1-a)*(1-r.pace)+2.35*(m.backTurn||0);
  const yawDelta=wrap(target-r.yaw),flip=m.flipT>0?2.7:flee?1.7:1;
@@ -3435,7 +3451,8 @@ function tenantTick(m,dt){
  // off from that same point, even when the body is entering a corner.
  const frame=r.frame=tenantFrame(m,r,false,dt);
  const stepLen=TAU/mix(3.91,4.94,smooth01((a-.48)/.39));
- const hw=roomOf[cell(m)]===-1?.86:1;
+ let gate=0;if(lying)for(const q of rooms)for(const o of q.doors)gate=Math.max(gate,smooth01((.95-Math.hypot(o.x-m.x,o.y-m.y))/.45));
+ const hw=(roomOf[cell(m)]===-1?.86:1)*(1-.2*gate);
  for(let i=0;i<4;i++){
   const arm=i>=2,s=i%2?1:-1;
   const ph=u/TAU-(s>0?.5:0)-(arm?.17:0);
@@ -3476,6 +3493,7 @@ function tenantTick(m,dt){
     for(let j=0;j<3;j++)pos[j]=leg.point[j]+dp[j]*eased/distance
    }
   }
+  if(lying&&(m.climb||0)<.02)pressed(m,pos,.05);
   leg.on=on;leg.point=pos;leg.lift=swing*r.pace;leg.phase=q;leg.step=advance
  }
  return r
@@ -3689,6 +3707,7 @@ function tenantMesh(m,mirage){
  const roomLight=clamp(lightAt(m.x,m.y),0,1);
  const key=.4+near*.245+roomLight*.18+(sc?.29:0);
  const fill=1-.23*roomLight,PK=m.peek&&m.peek.k>.02?{t:m.peek.t,k:m.peek.k,z:.46}:null;
+ const tight=!mirage&&backing(m)&&(m.climb||0)<.02;
  function vert(a,n,u,v,mat,k=1,out={}){
   if(grow!==1)a=[o0[0]+(a[0]-o0[0])*grow,o0[1]+(a[1]-o0[1])*grow,o0[2]+(a[2]-o0[2])*grow];
   if(longLimb>0){const z=a[2]-o0[2],hz=.62;a=[a[0],a[1],o0[2]+(z<hz?z*(1+longLimb):z+hz*longLimb)]}
@@ -3704,6 +3723,7 @@ function tenantMesh(m,mirage){
     a=[a[0]+t[0]*l,a[1]+t[1]*l,PK.Z+dz*c-dq*sn]
    }else{const q=side(a),c=Math.cos(k*(a[2]-z)),sn=Math.sin(k*(a[2]-z)),l=(1-c)/k+q*c-q;a=[a[0]+t[0]*l,a[1]+t[1]*l,z+sn/k-q*sn]}
   }
+  if(tight&&map[idx(a[0],a[1])])a=pressed(m,[a[0],a[1],a[2]]);
   const dl=dot(n,moon),nd=clamp(dot(n,eyes)),edge=(1-nd)**3;
   const hair=mat===HAIR||mat===THREAD,cloth=mat===CLOTH,skin=mat===SKIN;
   const bounce=.072+.079*Math.max(0,-n[2]);
@@ -4764,7 +4784,8 @@ const PEER=[
  {n:210,w:.0048,tilt:.1,x:0,fill:1.5,part:(u,q)=>0},
  {n:170,w:.0046,tilt:.08,x:-.038,fill:2,part:(u,q)=>u>.02&&u<.95?(u<.45?-.3:Math.min(.42,.9-u))*(.8+.4*q):q>.94&&u<.02?.42:0},
  {n:40,w:.0032,tilt:.1,x:-.004,fill:1.9,part:(u,q)=>0},
- {n:180,w:.0046,tilt:-.06,x:0,z:.075,fill:2.1,from:.5,part:(u,q)=>Math.abs(u)<.62?(u<0?-1:1)*(.62-.7*Math.abs(u))*(.75+.5*q):0}
+ {n:180,w:.0046,tilt:-.06,x:0,z:.075,fill:2.1,from:.5,part:(u,q)=>Math.abs(u)<.62?(u<0?-1:1)*(.62-.7*Math.abs(u))*(.75+.5*q):0},
+ {n:120,w:.0046,tilt:.09,x:.05,z:.035,fill:1.15,part:(u,q)=>0}
 ];
 let peerLook=2;const HAIR_GAIN=9;
 function classicNeighbor(m,mirage){
@@ -4777,9 +4798,9 @@ function classicNeighbor(m,mirage){
  const t=elapsed,walk=m.walk||0,move=m.move||0,held=m.held||0;
  const l=lightAt(m.x,m.y),nearby=clamp(1-D/4),sc=caught&&!mirage?clamp((scareTime-.04)*13):0;
  const fade=(1-(m.fade||0))*(mirage?clamp(1-.64*m.hide):1);
- const lk=mirage||caught?0:m.peer||0,look=lk?PEER[m.wide?1:peerLook]:null;
- const lit=fade*(.16+nearby*.1+Math.min(.1,l*.12)+sc*.16)*(1-.3*lk);
- const far=D>5,K={lit,amb:shade,gain:fade,lamps:mimicLamps(m),sides:touchMode?(D<2.2?7:far?4:5):D<2.2?9:far?5:7,spec:.2,shine:16,sss:.14,hair:[.024,.021,.02]};
+ const lk=mirage||caught?0:m.peer||0,look=lk?PEER[m.over?4:m.wide?1:peerLook]:null;
+ const dusk=1-.985*lk*(m.murk||0),lit=dusk*fade*(.16+nearby*.1+Math.min(.1,l*.12)+sc*.16)*(1-.3*lk);
+ const far=D>5,K={lit,amb:shade*dusk,gain:fade*dusk,lamps:mimicLamps(m),sides:touchMode?(D<2.2?7:far?4:5):D<2.2?9:far?5:7,spec:.2,shine:16,sss:.14,hair:[.024,.021,.02]};
  const SKIN=[.62,.57,.52],HANDC=[.55,.49,.44],NAIL=[.3,.26,.21],BRUISE=[.52,.41,.45],CLOTH=[.2,.19,.172];
  const flat=mirage||caught?0:clamp((m.climb||0)*1.4);
  // Body frame. Sideways torsion shifts the hips, while the eyes stay on Mark.
@@ -4791,12 +4812,12 @@ function classicNeighbor(m,mirage){
  const pull=back?Math.exp(-2.8*m.elapsedBack):0;
  const lean=(.051*dir+.028*shoe+.026*shift+.033*dir*twitch-.02*dir*shove)*(1-sc)*(1-.8*lk);
  const sway=.009*breath+.019*move*Math.sin(2*w+.4),low=.18*flat;
- const sunk=lk*(m.low||0);
- const waist=mix(.64+sway-.07*move-.127*sc,.5-low+.021*shoe-.026*shove-.127*lk,archBody)-.6*sunk;
- const shoulder=mix(.985+sway-.1*move-.052*shove-.21*sc-.21*lk+.031*watch+.037*pull,.49-low-.034*shoe+.016*breath-.051*shove,archBody)-sunk;
+ const over=lk&&m.over?1:0,sunk=lk*(m.low||0)*(over?-.8:1);
+ const waist=over?eyeUp+.6-sunk:mix(.64+sway-.07*move-.127*sc,.5-low+.021*shoe-.026*shove-.127*lk,archBody)-.6*sunk;
+ const shoulder=over?eyeUp+.37-sunk:mix(.985+sway-.1*move-.052*shove-.21*sc-.21*lk+.031*watch+.037*pull,.49-low-.034*shoe+.016*breath-.051*shove,archBody)-sunk;
  const hipX=mix(-.032*dir-.041*shoe-.022*shift,.163*dir-.032*shoe,archBody);
- const hipY=mix(-.15,-.46,archBody),chestX=mix(lean,-.068*dir+.041*shoe,archBody);
- const chestY=mix(.05+.05*shove,.14,archBody);
+ const hipY=over?.95:mix(-.15,-.46,archBody),chestX=mix(lean,-.068*dir+.041*shoe,archBody);
+ const chestY=over?.42:mix(.05+.05*shove,.14,archBody);
  const onFloor=mirage?0:1-clamp((m.climb||0)/.3);
  const contact=(p,r,v)=>{
   if(!caught&&!mirage&&onFloor>.02)contactShadow(p[0],p[1],r,v*onFloor*(1-(m.fade||0)))
@@ -4947,10 +4968,10 @@ function classicNeighbor(m,mirage){
    const socket=world(hipX+s*.082,waist-.025,hipY+.03*ph);
    const ankle=inRoom(mix(s*.13-.018*dir,s*(.3+.16*flat)+.115*dir,archBody),.05+step.up,mix(-.12,-.98,archBody)+step.travel,.08);
    const knee=bend(socket,ankle,local(s*(.55+.3*archBody+.2*flat),.25+.7*archBody+.15*flat,1-2.11*archBody),.46,.48);
-   limb(socket,knee,ankle,legKeys,far?3:5,far?4:6,s*97);
+   if(!over)limb(socket,knee,ankle,legKeys,far?3:5,far?4:6,s*97);
    const fd=norm(plus(local(s*(.12+.2*archBody),0,mix(1,-1,archBody)),Nv,-2.2*step.up));
-   foot(ankle,fd);
-   contact(plus(ankle,fd,.08),.15,.77-.4*clamp(step.up*8));
+   if(!over)foot(ankle,fd);
+   if(!over)contact(plus(ankle,fd,.08),.15,.77-.4*clamp(step.up*8));
    // One arm leads, the other trails, even while he watches without walking.
    const high=reach*watch,clutch=reach*(.29+.1*shift)+.19*twitch+.19*pull;
    const armS=world(chestX+s*(.122+.018*archBody),shoulder-.035-.049*s*dir-.024*ph+.018*breath*s,chestY-.055*ph+.029*reach);
@@ -4959,6 +4980,7 @@ function classicNeighbor(m,mirage){
    const hanging=world(lean+s*(.23+.055*move+.024*shift)+.021*ph,.19+.27*open+.036*breath*s-.07*ph+.041*shift,.17-.24*ph+.42*open+.029*breath);
    const planted=inRoom(s*(.42+.2*flat+.018*shoe)-.029*dir,.05+palmStep.up,.52+.08*flat+palmStep.travel,.16);
    let wrist=lerp3(hanging,planted,archBody);
+   if(over)wrist=world(s*.24,eyeUp+.4-sunk,.5);
    if(sc>0)wrist=lerp3(wrist,world(s*.18,.605+.049*s*dir,.24),sc);
    const elbow=bend(armS,wrist,local(s*(.7+archBody+.2*flat),.1+.6*archBody+.35*flat,-.8),.45,.48);
    limb(armS,elbow,wrist,armKeys,far?3:5,far?4:6,s*53+20);
@@ -4975,7 +4997,7 @@ function classicNeighbor(m,mirage){
  const strike=caught?capturePose(scareTime):null;
  const wrench=strike?dir*(.37-.54*strike.snap+.195*strike.recoil+.024*Math.sin(scareTime*49)*settings.motion):0;
  const crooked=dir*(-.085-.231*watch-.16*shove+.133*twitch-.17*pull)+.037*shift-.046*shoe+lk*(look?.tilt||0)*dir;
- const tilt=(morph?.063:0)+(mirage?-m.side*(m.high?1.09:.66):mix(crooked,wrench,sc)+dir*PI*arch);
+ const tilt=(morph?.063:0)+(mirage?-m.side*(m.high?1.09:.66):mix(crooked,wrench,sc)+dir*PI*arch)+PI*over;
  const ct=Math.cos(tilt),st=Math.sin(tilt);
  const slip=strike?dir*(.012*strike.recoil-.009*clamp((scareTime-.65)*6)):0;
  const hx=mirage?m.side*(.001+.228*m.hide):(chestX+.052*dir*watch-.014*shoe+.018*shift)*(1-sc)*(1-lk)+slip+(look?look.x*dir+.007*shift:0);
@@ -5079,7 +5101,7 @@ function classicNeighbor(m,mirage){
   const h0=.62+(TAU-1.24)*(c+HR()*.7)/clumps,clLen=(.34+.26*HR())*lenK;
   for(let q=0;q<per;q++){
    const h=h0+(HR()-.5)*.1,amp=1+.05*HR(),aEnd=mix(1.78,1.12,clamp((Math.cos(h)+.05)/.75));
-   const pts=[];for(let k=0;k<=5;k++)pts.push(scalp(.08+(aEnd-.08)*k/5,h,amp));
+   const pts=[];for(let k=0;k<=5;k++)pts.push(scalp(over?mix(aEnd,.3+.35*HR(),k/5):.08+(aEnd-.08)*k/5,h,amp));
    hang(pts,free,clLen*(.85+.3*HR())/free,c+q*.3);
    ribbon(pts,(far?.011:.0068)*(1+.4*HR()),.0012)
   }
@@ -5103,6 +5125,8 @@ function classicNeighbor(m,mirage){
    const g=norm([uu/.106,vv/.156,dep/.112]);
    pts.push(hp(uu*.106+g[0]*lift,vv*.156+g[1]*lift,.112*dep+g[2]*lift))
   }
+  // Upside down the hair falls away from the face; only a few wet locks stay on it.
+  if(over){if(i%5===4){if(Math.abs(Math.abs(u0)-.43)<.23&&i%15!==4)continue;pts.length=Math.round(steps*(.5+.4*q));ribbon(pts,look.w*.55,.0012);continue}pts.length=Math.max(4,Math.round(steps*(.2+.08*q)));pts.reverse();hang(pts,touchMode?8:12,.036+.02*q,100+i);ribbon(pts,look.w*(touchMode?1.5:1)*(.7+.7*q),.0014);continue}
   if(look){
    // Strands over the face: which of them part, and how far, depends on the look.
    for(let k=0;k<pts.length;k++){
@@ -5138,10 +5162,10 @@ function glow(x,y,z,r,c,k){
 // A hard cut, the lunge, then an abrupt blackout. The lens stays fixed as
 // the head moves through the scene, independently of the exploration FOV.
 function capturePose(t){
- const hit=clamp((t-.086)/.154),snap=1-(1-hit)**3;
+ const hit=clamp((t-.02)/.2),snap=1-(1-hit)**3;
  const recoil=Math.sin(clamp((t-.24)/.55)*PI),late=clamp((t-.718)/.135);
  const distance=.985-.546*snap+.088*recoil-.053*late*late;
- const light=clamp((t-.073)/.095)*(1.24-.39*clamp((t-.232)/.35))*clamp((.937-t)/.068);
+ const light=.95*clamp((t-.035)/.05)*clamp((.27-t)/.07);
  return {distance,light,snap,recoil}
 }
 function renderCapture(){
@@ -5794,38 +5818,24 @@ function soundTick(dt){
   soundTime.throat=range(2.7,4.8)-1.06*loud
  }
 }
+// No scream. A rush of air, the lamp clicks, a dull blow, silence. Then he breathes in right at the ear and knocks twice.
+const CAUGHT=3.4;
 function attackSound(){
  clearAudio();
- const g=settings.scare*.01;
+ const g=settings.scare*.01,side=foe?.lean||1;
  if(!g)return;
- // A gap of about a tenth of a second makes the cut audible even at low volume.
- const side=(foe?.lean||1)*.15;
- const cue=[
-  ['slam',.87,0,.95,.14,.102,5200],
-  ['shriek',.76,side,range(.928,1.008),.19,.132,6330],
-  ['cry',.72,-side,range(.962,1.036),.18,.149,7190],
-  ['catch',.51,-side,.81,.21,.163,2600],
-  ['throat2',.33,-side,.84,.13,.456,2310],
-  ['relay',.31,side,.72,.075,.929,3900]
- ];
- if(legacy){
-  // HTML audio has no compressor or shared clock. Mix the hit once offline.
-  if(!raw.capture){
-   const mono=new Float32Array(Math.ceil(1.82*SR));
-   for(const [key,vol,,rate,,delay,cut] of cue){
-    const input=raw[key],start=Math.round(delay*SR),a=1-Math.exp(-TAU*cut/SR);
-    let f=0;
-    for(let j=0;j*rate<input.length-1&&start+j<mono.length;j++){
-     const x=j*rate,i=x|0;f+=a*(mix(input[i],input[i+1],x-i)-f);
-     mono[start+j]+=vol*f
-    }
-   }
-   raw.capture=mono.map(x=>.97*Math.tanh(1.13*x))
-  }
-  fallbackPlay('capture',g,1,0);return
- }
- for(const [key,vol,pan,rate,wet,delay,cut] of cue)play(key,g*vol,pan,rate,wet,delay,cut)
+ for(const [key,vol,pan,rate,wet,delay,cut] of [
+  ['relay',.42,0,.86,.12,0,6000],
+  ['drag',.6,side*.2,1.3,.1,.02,3600],
+  ['hand1',.62,-side*.25,.92,.1,.09,3200],
+  ['slam',.6,0,.74,.16,.2,760],
+  ['breathIn',.78,side*.62,.9,.03,1.2,4200],
+  ['knock',.6,-side*.3,.84,.4,2.6,2100],
+  ['knock',.56,-side*.3,.81,.4,2.96,2100]
+ ])play(key,g*vol,pan,rate,wet,delay,cut)
 }
+// Whoever has already heard it can go on at once.
+function hurryCapture(){if(caught&&state==='play'&&scareTime>1&&scareTime<CAUGHT)scareTime=CAUGHT}
 function testSound(){
  soundInit();clearAudio();play('relay',.52,-.55,.98);shoe(false,false,false,true);
  setTimeout(()=>{let e=$('soundStatus');if(!e||pane!=='options')return;
@@ -6075,7 +6085,7 @@ function footfalls(m,ds,clear){
   mimicStep(m,clear,crawl&&phase%2===1)
  }
 }
-function retreatPath(m){
+function retreatPath(m,wide=0){
  // Penalize crossing the player's position. Keep going through a corridor
  // until there is a real corner to step behind in the next room.
  const start=cell(m),origin=roomOf[start],n=map.length;
@@ -6112,7 +6122,7 @@ function retreatPath(m){
  // Take diagonals only if the entire width of the passage is clear.
  function pass(a,b){
   const steps=Math.ceil(12*Math.hypot(b.x-a.x,b.y-a.y));
-  for(let k=1;k<=steps;k++)for(const u of [-.17,.17])for(const v of [-.17,.17]){
+  for(let k=1;k<=steps;k++)for(const u of [-(wide||.17),wide||.17])for(const v of [-(wide||.17),wide||.17]){
    const i=idx(mix(a.x,b.x,k/steps)+u,mix(a.y,b.y,k/steps)+v);
    if(map[i]||solid[i]||i===cell(P))return false
   }return true
@@ -6129,11 +6139,12 @@ function retreatPath(m){
   for(const angle of [0,.46,-.46,.89,-.89]){
    const u=Math.cos(angle),v=Math.sin(angle);
    const x=m.x+.39*(awayX*u-awayY*v),y=m.y+.39*(awayY*u+awayX*v);
-   if(pass(m,{x,y})&&passLocal({x,y},path[0])){path.unshift({x,y});break}
+   if(pass(m,{x,y})&&(wide?pass:passLocal)({x,y},path[0])){path.unshift({x,y});break}
   }
  }
  // In an occupied doorway the centre of the grid square may be exactly
  // where the player stands. Skirt its open edge in two small diagonal steps.
+ if(wide)return path;
  const result=[];a=m;
  for(let i=0;i<path.length;i++){
   const b=path[i],d=lengthTo(b);
@@ -6234,8 +6245,50 @@ function farSpot(m,a,b){
 function standAt(m,o){m.x=o.x;m.y=o.y;m.route=[];m.leap=null;m.hop=m.recoil=m.move=m.climb=m.climbGoal=m.backClimb=0;m.wn=null;delete m.figure}
 // Which way he leaves this time. Backing off needs a road that never comes nearer to Mark; otherwise the lamp blinks.
 let lastWay='',sameWay=0;
+// Which way his body lies while he backs off: feet along the road ahead, hands on the road behind.
+function roadPoint(m,road,far){
+ let x=m.x,y=m.y;
+ for(const a of road){const l=Math.hypot(a.x-x,a.y-y);if(l>=far)return [mix(x,a.x,far/l),mix(y,a.y,far/l)];far-=l;x=a.x;y=a.y}
+ return [x,y]
+}
+function lieAlong(m,dt){
+ const T=m.trail||(m.trail=[{x:m.x,y:m.y}]);
+ if(Math.hypot(m.x-T[0].x,m.y-T[0].y)>.05){T.unshift({x:m.x,y:m.y});if(T.length>16)T.pop()}
+ const f=roadPoint(m,m.bk,.6),b=roadPoint(m,T,.5),fl=Math.hypot(f[0]-m.x,f[1]-m.y),bl=Math.hypot(b[0]-m.x,b[1]-m.y);
+ // Until there is a road behind him, his hands stay towards Mark.
+ const d=lengthTo(m)||1,k=.5-Math.min(.5,bl),x=b[0]+(P.x-m.x)/d*k-f[0],y=b[1]+(P.y-m.y)/d*k-f[1];
+ if(fl+bl>.12)m.lie=Math.atan2(y,x)
+}
+// A dry run of the same road: does the body fit everywhere, and can he keep his eyes on Mark?
+function roadFits(m,road){
+ const g={x:m.x,y:m.y,bk:road.map(a=>({x:a.x,y:a.y})),trail:null,lie:undefined};let yaw=Math.atan2(P.y-m.y,P.x-m.x),bad=0,n=0;
+ for(let len=0;len<5.5&&g.bk.length;len+=.08){
+  let ds=.08;while(ds>0&&g.bk.length){const a=g.bk[0],l=Math.hypot(a.x-g.x,a.y-g.y),q=Math.min(ds,l);if(l>1e-5){g.x+=(a.x-g.x)*q/l;g.y+=(a.y-g.y)*q/l}ds-=q;if(l<=q+1e-5)g.bk.shift();else break}
+  lieAlong(g);const gaze=Math.atan2(P.y-g.y,P.x-g.x),turn=v=>Math.atan2(Math.sin(v),Math.cos(v));
+  if(!los(P.x,P.y,g.x,g.y))break;
+  const off=turn((g.lie??gaze)-gaze);if(Math.abs(off)>1.45)return false;
+  yaw+=clamp(turn(gaze+off-yaw),-.22,.22);n++;
+  const c=Math.cos(yaw),q=Math.sin(yaw);let hit=0;
+  for(const [u,v] of [[.5,.2],[.5,-.2],[.25,.2],[.25,-.2],[-.3,.17],[-.3,-.17],[-.65,.14],[-.65,-.14]])if(map[idx(g.x+c*u-q*v,g.y+q*u+c*v)])hit++;
+  if(hit>1)bad++
+ }
+ return bad<=1
+}
+const backing=m=>m.way==='back'&&!m.fleeing&&(m.retiring||m.lit&&(m.lit.step==='burn'||m.lit.step==='edge'));
+// Nothing of him goes through a wall: what would enter it is pressed against its face.
+function pressed(m,p,g=.012){
+ for(let k=0;k<2;k++){
+  const X=Math.floor(p[0]),Y=Math.floor(p[1]);if(!map[Y*MW+X])return p;
+  const mx=Math.floor(m.x),my=Math.floor(m.y),dx=p[0]-m.x,dy=p[1]-m.y;
+  const tx=X>mx?(X-m.x)/dx:X<mx?(X+1-m.x)/dx:-1,ty=Y>my?(Y-m.y)/dy:Y<my?(Y+1-m.y)/dy:-1;
+  if(tx<0&&ty<0)return p;
+  if(tx>ty)p[0]=X>mx?X-g:X+1+g;else p[1]=Y>my?Y-g:Y+1+g
+ }
+ return p
+}
 function pickWay(m){
- const r=hide||trip?[]:retreatPath(m),d0=lengthTo(m);let ok=r.length>0,len=0,x=m.x,y=m.y;
+ m.trail=null;m.lie=undefined;
+ const r=hide||trip?[]:retreatPath(m,.33),d0=lengthTo(m);let ok=r.length>0&&roadFits(m,r),len=0,x=m.x,y=m.y;
  for(const a of r){
   const l=Math.hypot(a.x-x,a.y-y),n=Math.max(1,Math.ceil(l/.15));
   for(let i=1;i<=n&&ok&&len<4;i++){const u=mix(x,a.x,i/n),v=mix(y,a.y,i/n);len+=l/n;if(Math.hypot(u-P.x,v-P.y)<Math.min(2.6,d0+len*.3)-.12)ok=false}
@@ -6245,7 +6298,7 @@ function pickWay(m){
 }
 // Feet first along the road, his face always turned to Mark.
 function backStep(m,ds){
- let travel=0;
+ let travel=0;lieAlong(m);
  while(ds>0&&m.bk.length){
   const a=m.bk[0],dx=a.x-m.x,dy=a.y-m.y,len=Math.hypot(dx,dy),step=Math.min(ds,len);
   if(len>1e-5){m.x+=dx*step/len;m.y+=dy*step/len}
@@ -6356,7 +6409,7 @@ function overhead(m){
 }
 function repel(){
  const m=foe;if(!m)return;
- m.peer=m.low=0;m.eyeTo=undefined;m.unseen=false;
+ clearPeer(m);m.eyeTo=undefined;
  if(!m.lit?.burns||!m.way)pickWay(m);if(m.way==='back'){m.bridge=true;m.snap=1;m.shade=0}
  m.route=retreatPath(m);m.retiring=true;m.elapsedBack=0;m.walkedBack=0;m.replans=0;
  // He leaves by the ceiling if he is up there, never along a wall: walls end at doors and corners.
@@ -6498,6 +6551,13 @@ function hunt(dt){
 }
 // Wardrobes. Mark can hide inside; the Жилец comes, leans to the gap and listens to his heart.
 let hide=null,hideLoss=false,closetRuns=saved('closet',0);
+// 0: his fingers take the door. 1: he climbs on the wardrobe and looks in from above. 2: the steps go away, and he has been here all the time.
+let lastCome=saved('come',-1)|0,comeBag=lastCome<0?[2,1,0]:[];
+function nextCome(){
+ if(!comeBag.length){comeBag=[0,1,2].sort(()=>Math.random()-.5);if(comeBag[2]===lastCome)comeBag.unshift(comeBag.pop())}
+ lastCome=comeBag.pop();save('come',lastCome);return lastCome
+}
+const clearPeer=m=>{m.peer=m.low=m.over=m.murk=0;m.unseen=m.wide=false};
 const DOOR_REST=.46,isCloset=o=>!!o&&o.item==='cabinet';
 const closetPoint=(f,k)=>({x:f.x+.5+f.d[0]*k,y:f.y+.5+f.d[1]*k});
 const listening=()=>!!hide&&hide.phase==='listen';
@@ -6514,16 +6574,16 @@ function enterCloset(f){
  if(hide.seen)tell('Он видел тебя. Шкаф не спасёт!',2.6)
 }
 // He is right behind the door, or has only just crawled away: it is too early to come out.
-const closetHeld=()=>!!hide&&(!!hide.after||['listen','still','part','hush','again'].includes(foe?.seek?.step));
+const closetHeld=()=>!!hide&&(!!hide.after||foe?.seek?.step==='aside'&&foe.seek.t>.4||['listen','still','part','hush','again'].includes(foe?.seek?.step));
 function leaveCloset(){
  if(!hide||hide.phase!=='sit')return;
- if(closetHeld()){tell('Рано. Он ещё рядом.',1.5);return}
+ if(closetHeld()){tell(foe?.seek?.step==='aside'?'Слишком тихо. Подожди.':'Рано. Он ещё рядом.',1.5);return}
  hide.phase='out';hide.t=0;hide.placed=false;play('creak1',.28,0,1.1,.2)
 }
 // Straight back into the room, without the animation: the fuse has blown.
 function dropCloset(){
  if(!hide)return;
- P.x=hide.px;P.y=hide.py;P.a=hide.face;P.pitch=0;hide=null;if(foe){foe.seek=null;foe.peer=foe.low=0;foe.unseen=false}
+ P.x=hide.px;P.y=hide.py;P.a=hide.face;P.pitch=0;hide=null;if(foe){foe.seek=null;clearPeer(foe)}
 }
 function closetTick(dt){
  const h=hide,wrap=v=>Math.atan2(Math.sin(v),Math.cos(v));
@@ -6540,7 +6600,7 @@ function closetTick(dt){
   h.gap=mix(DOOR_REST,1,smooth01(h.t/.3));
   if(h.t>.3&&!h.placed){h.placed=true;P.x=h.px;P.y=h.py;P.a=h.face;P.pitch=-.03}
   h.black=h.placed?1-clamp((h.t-.32)/.28):clamp((h.t-.06)/.22);
-  if(h.t>.6){hide=null;if(foe){foe.seek=null;foe.peer=foe.low=0;foe.unseen=false}}
+  if(h.t>.6){hide=null;if(foe){foe.seek=null;clearPeer(foe)}}
   return
  }
  // The heart gets faster the closer he is and the more he hears.
@@ -6554,11 +6614,11 @@ function closetTick(dt){
   h.black=Math.max(0,h.black-dt*2.6);
   P.a+=((keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0))*dt*1.3;
   P.pitch+=((keys.ArrowUp?1:0)-(keys.ArrowDown?1:0))*dt;
-  const low=foe?.visible&&!foe.unseen&&['come','look','aside'].includes(foe.seek?.step)&&roomOf[cell(foe)]===roomOf[idx(h.f.x,h.f.y)]?lengthTo(foe):0,k=1-Math.exp(-dt*2.2);
-  if(low){P.pitch+=(clamp(Math.atan2(.42-.884,Math.max(.7,low)),-.36,0)-P.pitch)*k;P.a+=clamp(wrap(Math.atan2(foe.y-P.y,foe.x-P.x)-P.a),-.3,.3)*k;if(!h.ajar){h.ajar=true;play('creak0',.16,.12,.82,.2,0,1700)}}
-  else if(closetHeld()&&foe)P.pitch+=(.03-P.pitch)*k;
+  const low=foe?.visible&&!foe.unseen&&!foe.peer&&['come','look','aside'].includes(foe.seek?.step)&&roomOf[cell(foe)]===roomOf[idx(h.f.x,h.f.y)]?lengthTo(foe):0,k=1-Math.exp(-dt*2.2);
+  if(low)P.pitch+=(clamp(Math.atan2(.42-.884,Math.max(.7,low)),-.36,0)-P.pitch)*k;
+  else if(foe&&(closetHeld()||foe.seek?.step==='aside'))P.pitch+=(.03-P.pitch)*k;
   P.a=h.face+clamp(wrap(P.a-h.face),-.26,.26);P.pitch=clamp(P.pitch,-.36,.28);
-  h.gap+=((low?.68:DOOR_REST)+.018*Math.sin(h.swing*.9)-h.gap)*(1-Math.exp(-dt*(low?1.6:3)));h.heard=Math.max(0,h.heard-.3*dt);
+  gripTick(h,dt);h.gap+=((h.pull?.6:DOOR_REST)+.012*Math.sin(h.swing*.9)-h.gap)*(1-Math.exp(-dt*(h.pull?2.4:3)));h.heard=Math.max(0,h.heard-.3*dt);
   return
  }
  const ease=1-Math.exp(-dt*4);
@@ -6589,7 +6649,7 @@ function heartTick(h,dt){
    h.heard+=.3;h.shake=Math.max(h.shake,.2);play('heart',.8,0,.86,.2,0,1100)
   }else if(b.done===1&&!b.paid&&b.t+w<h.clock){b.paid=true;if(h.free>0)h.free--}
  }
- h.gap+=((h.strikes?.56:DOOR_REST)+.02*Math.sin(h.swing*.9)-h.gap)*(1-Math.exp(-dt*(h.gap>.6?1.1:3)));
+ gripTick(h,dt);h.gap+=((h.strikes||h.pull?.6:DOOR_REST)+.02*Math.sin(h.swing*.9)-h.gap)*(1-Math.exp(-dt*(h.gap>.6?1.1:3)));
  if(h.heard<1)return;
  h.strikes++;
  if(h.strikes>1){seize(foe,true);return}
@@ -6628,7 +6688,7 @@ function heartView(h){
 }
 function seize(m,closet=false){
  hideLoss=closet;
- if(hide){P.a=hide.face;hide=null}
+ clearPeer(m);if(hide){P.a=hide.face;hide=null}
  caught=true;mapOpen=false;scareTime=0;
  P.a=Math.atan2(m.y-P.y,m.x-P.x);P.pitch=0;m.held=m.move=m.pounce=0;m.climb=0;m.backTurn=0;m.hop=0;m.leap=m.lit=null;
  m.lean=Math.random()<.5?-1:1;attackSound()
@@ -6660,7 +6720,11 @@ function prowl(dt){
   if(!s.knows&&f.uses<3){
    const way=new Int16Array(map.length);bfs(cell(front),way);
    const free=r.cells.filter(c=>!solid[c]&&way[c]>=0&&Math.hypot(c%MW+.5-front.x,(c/MW|0)+.5-front.y)>1.5);
-   if(free.length){const c=free[Math.random()*free.length|0];s.spot={x:c%MW+.5,y:(c/MW|0)+.5}}
+   const side=c=>(c%MW+.5-front.x)*f.d[1]-((c/MW|0)+.5-front.y)*f.d[0],spot=c=>({x:c%MW+.5,y:(c/MW|0)+.5});
+   if(free.length){
+    const c=free[Math.random()*free.length|0],over=free.filter(o=>side(o)*side(c)<-.3&&Math.hypot(o%MW-c%MW,(o/MW|0)-(c/MW|0))<4.6);
+    s.spot=spot(c);if(over.length)s.next=spot(over[Math.random()*over.length|0])
+   }
   }
  }
  const d=lengthTo(m);
@@ -6676,10 +6740,11 @@ function prowl(dt){
   // His head follows the road: he does not know yet where Mark is.
   if(!s.knows){const mv=Math.hypot(m.x-ox,m.y-oy)>1e-4,to=mv?Math.atan2(m.y-oy,m.x-ox)+.3*Math.sin(s.all*2.3):m.eyeTo??0;m.eyeTo=turnTo(m.eyeTo??to,to,dt*3.4)}
   if(there){
-   if(s.spot){s.spot=null;s.step='look';s.t=range(1.1,1.8);s.from=m.eyeTo??0;throatNear(m)}
+   if(s.next){s.spot=s.next;s.next=null;crackle(m,.4)}
+   else if(s.spot){s.spot=null;s.step='look';s.t=range(1.1,1.8);s.from=m.eyeTo??0;throatNear(m)}
    else if(s.knows){if(h.phase!=='in')seize(m,true);return}
    else if(h.phase==='sit'){
-    s.step='aside';s.t=0;s.sc=0;m.eyeTo=undefined;crackle(m,.7)
+    s.step='aside';s.t=0;s.sc=0;s.kind=nextCome();s.q=[];m.eyeTo=undefined;crackle(m,.7);if(s.kind===2)s.gone=crawlSound(s.q,roadAway(m),.3,1.9)
    }
   }
   if(s.step==='come'&&!s.knows&&s.all>(m.visible?36:26)){if(m.visible)h.black=1;afterStart(m,'gone')}
@@ -6689,12 +6754,34 @@ function prowl(dt){
  if(s.step==='look'){s.t-=dt;m.eyeTo=turnTo(m.eyeTo??0,s.from+1.15*Math.sin(s.t*3.6),dt*4.5);if(s.t<=0)s.step='come';return}
  s.t+=dt;
  const at=(lat,near)=>{const k=closetPoint(f,-.72+near);m.x=k.x+Math.sin(h.face)*lat;m.y=k.y-Math.cos(h.face)*lat};
- // He is under the door now. Nails go up the boards, and the face rises into the gap from below.
+ // He is at the door now. Silence, and then one of the three.
  if(s.step==='aside'){
-  const x=m.x,y=m.y;at(.3*smooth01((s.t-.1)/.7),0);footfalls(m,Math.hypot(m.x-x,m.y-y),true);
-  if(!s.sc&&s.t>.75){s.sc=1;play('scratch',.42*him(),.16,.86,.12,0,2600);play('creak1',.2,.1,.8,.2,.5,1800)}
-  if(s.t>1.5&&h.phase==='sit'){
-   s.step='listen';s.t=0;s.stay=Math.min(16,9+.35*curLevel+1.3*(f.uses-1));m.peer=peerLook<0?0:1;m.lean=1;m.backTurn=0;m.low=.95;m.bridge=false;m.arch=m.poseTime=0;
+  const x=m.x,y=m.y,cue=(t,f)=>{if(s.sc<t&&s.t>=t){s.sc=t;f()}};
+  for(let i=s.q.length;i--;)if(s.q[i].t<=s.t)s.q.splice(i,1)[0].f();
+  let ready=1.5;
+  if(s.kind===2){
+   // His back closes the gap, the steps go on and die away. The gap stays black.
+   if(s.t<.75){at(.5*smooth01(s.t/.7),.04);footfalls(m,Math.hypot(m.x-x,m.y-y),true)}
+   else{m.peer=1;m.low=0;m.murk=1;m.bridge=false;m.arch=m.poseTime=0;m.lean=1;m.unseen=false;at(-.012,.05);near=.12}
+   ready=s.gone+1.5
+  }else{
+   at(.42*smooth01((s.t-.1)/.7),0);footfalls(m,Math.hypot(m.x-x,m.y-y),true);
+   if(s.t>.85)m.unseen=true;
+   if(s.kind===0){
+    // fingers from below, one by one; then the door goes towards him
+    ready=3.7;if(s.t>1.7)h.grip=1;
+    for(let i=0;i<4;i++)cue(1.75+i*.2,()=>play('bone'+(i%3),.3*him(),.14,range(1.15,1.4),.1,0,3600));
+    cue(3,()=>{h.pull=1;h.shake=.2;play('creak0',.34,.14,.74,.2,0,2600)})
+   }else{
+    // nails up the side, the weight on the lid
+    ready=4;const w=him();
+    cue(.95,()=>{play('scratch',.4*w,.55,.92,.12,0,2800);h.shake=.16});cue(1.6,()=>play('hand1',.5*w,.42,.84,.14,0,1500));
+    cue(2.05,()=>{play('hand2',.55*w,.2,.78,.14,0,1200);h.shake=.3});cue(2.45,()=>{play('creak1',.34,.05,.66,.2,0,1500);play('bare1',.6*w,-.12,.74,.14,.1,900)});
+    cue(3.15,()=>{play('board1',.5*w,0,.7,.16,0,1300);play('bone1',.34*w,0,.8,.1,.25,2600);h.shake=.18})
+   }
+  }
+  if(s.t>ready&&h.phase==='sit'){
+   s.step='listen';s.t=0;s.stay=Math.min(16,9+.35*curLevel+1.3*(f.uses-1));m.peer=peerLook<0?0:1;m.lean=1;m.backTurn=0;m.over=s.kind===1?1:0;m.murk=s.kind===2?1:0;m.low=s.kind===2?0:.95;m.unseen=false;m.bridge=false;m.arch=m.poseTime=0;
    h.phase='listen';h.t=0;h.mercy=0;h.heard=0;heartStart(h);closetRuns++;save('closet',closetRuns)
   }
   return
@@ -6703,21 +6790,26 @@ function prowl(dt){
  const breathe=()=>at(s.lat,.05*Math.sin(s.all*1.15-1)+.022*Math.sin(s.all*2.9)+.09*h.shake);
  if(s.step==='listen'){
   // up in three pulls
+  if(s.kind===2){
+   // The blackness opens its eyes, shuts them, and opens them again.
+   const v=s.t;m.low=0;m.murk=v<.12?1:v<.42?.25:v<.6?1:mix(.55,0,smooth01((v-.6)/1.3));if(s.bl!==1&&v>.6){s.bl=1;play('breathIn',.4*him(),.04,.86,.06,0,3800)}
+   breathe();if(v<s.stay)return
+  }
   const u=clamp((s.t-.15)/2.1);m.low=.95*(1-clamp((Math.floor(u*3)+smooth01((u*3%1)*1.5))/3));if(u>=1)m.low=0;
   breathe();
-  if(s.t>=s.stay){s.step='still';s.t=0;m.low=0;h.phase='sit';h.t=0;h.heard=0}
+  if(s.t>=s.stay){s.step='still';s.t=0;m.low=m.murk=0;h.phase='sit';h.t=0;h.heard=0}
   return
  }
  // The heart is quiet. He stops breathing and listens to the silence.
  if(s.step==='still'){
   at(s.lat,.05*smooth01(s.t/1.2));
-  if(s.t>1.5){s.step='part';s.t=0;play('breathIn',.34*him(),.05,.84,.08,0,3800);crackle(m,.5)}
+  if(s.t>1.5){s.step='part';s.t=0;h.grip=0;play('breathIn',.34*him(),.05,.84,.08,0,3800);crackle(m,.5)}
   return
  }
  if(s.step==='part'){
   at(s.lat,.05);m.low=.95*smooth01((s.t-.5)/1.25);
   if(s.t<1.85)return;
-  const kind=nextEnd();if(kind==='again'){s.step='hush';s.t=0;m.unseen=true;return}
+  const kind=nextEnd();if(kind==='again'){s.step='hush';s.t=0;h.pull=0;m.over=0;m.unseen=true;return}
   afterStart(m,kind);return
  }
  // Silence, no steps at all… and he is at the gap again.
@@ -6755,7 +6847,7 @@ function roadAway(m){
 }
 function afterStart(m,kind){
  const h=hide,way=roadAway(m),q=[],e=way.at(-1),end={x:e%MW+.5,y:(e/MW|0)+.5};
- m.peer=m.low=0;m.wide=false;m.seek=null;foe=departing=apparition=null;dread=.12;grace=2;h.phase='sit';h.t=0;h.heard=0;
+ clearPeer(m);h.pull=0;h.grip=0;m.seek=null;foe=departing=apparition=null;dread=.12;grace=2;h.phase='sit';h.t=0;h.heard=0;
  let t=crawlSound(q,way,.35,2.1);
  if(kind==='knock'){
   // The steps die away. Then two knocks on the wall of the wardrobe itself: that is how the copy answers.
@@ -6811,7 +6903,7 @@ function closetSlit(){
  return b>a?[Math.floor(a*W),Math.ceil((b-a)*W)]:null
 }
 function paintCloset(){
- closetArt=true;
+ closetArt=true;paintFingers();
  const rnd=mulberry(4747),c=document.createElement('canvas'),w=c.width=640,H=c.height=900,g=c.getContext('2d');
  for(let b=0;b<4;b++){
   const x=b*w/4,q=.86+rnd()*.28;
@@ -6837,6 +6929,59 @@ function paintCloset(){
  }
  const url='url('+c.toDataURL('image/jpeg',.86)+')';for(const id of ['leafL','leafR'])$(id).style.backgroundImage=url
 }
+// Four fingers seen from inside: they come round the edge of the board, nails first.
+let fingerArt=null;
+const paintFingers=()=>fingerArt=[[300,19.5,5],[345,20.5,6],[322,19.5,7],[250,17,8]].map(a=>paintFinger(...a));
+function paintFinger(len,r0,seed){
+ const w=Math.ceil(len+30),H=96,c=document.createElement('canvas');c.width=w;c.height=H;
+ const g=c.getContext('2d'),im=g.createImageData(w,H),d=im.data,R=mulberry(seed),bump=(x,a,k)=>Math.exp(-sq((x-a)/k));
+ const grain=new Float32Array(w*H);for(let i=0;i<grain.length;i++)grain[i]=R()-.5;
+ const noise=(x,y)=>{const a=x/9,b=y/9,i=a|0,j=b|0,u=smooth01(a-i),v=smooth01(b-j),q=(p,o)=>grain[((j+o)*131+(i+p)*17)%grain.length];return mix(mix(q(0,0),q(1,0),u),mix(q(0,1),q(1,1),u),v)};
+ const mid=x=>H*.44+9*Math.sin(x/len*2.6)-3*bump(x/len,.42,.09),rad=x=>{const f=x/len;return r0*(1-.3*f+.17*bump(f,.4,.055)+.12*bump(f,.72,.045)-.07*bump(f,.56,.08))*Math.sqrt(clamp((1.0-f)/.055))};
+ const light=norm([-.62,-.52,.58]),half=norm([-.4,-.5,1.1]);
+ for(let x=0;x<w;x++){
+  const f=x/len,r=f<1?rad(x):0,m=mid(Math.min(x,len)),slope=(rad(Math.min(len-1,x+2))-rad(Math.max(0,x-2)))/4;
+  for(let y=0;y<H;y++){
+   const v=r>.5?(y-m)/r:9,i=(y*w+x)*4;let a=0,col=null;
+   if(Math.abs(v)<1.04){
+    const nz=Math.sqrt(Math.max(.02,1-v*v));
+    // creases over the joints, tendons, pores
+    let cr=0;for(const [at,k] of [[.4,.034],[.72,.026]])cr+=bump(f,at,k)*Math.sin((x-at*len)*.95+v*v*5*(f>at?1:-1));
+    const n=norm([-slope*.8+.42*cr+.16*noise(x*2,y*2),v+.1*noise(x*3+50,y*3),nz]),dl=dot3(n,light),sp=Math.pow(clamp(dot3(n,half)),24);
+    const cold=.5*bump(f,.4,.06)+.45*bump(f,.72,.05)+.5*clamp((f-.78)/.2),spot=.93+.22*noise(x,y)+.12*noise(x*4,y*4),lum=(.07+.95*clamp(dl*.86+.14)+.05*(1-nz))*spot*(1-.22*Math.max(0,cr));
+    col=[mix(196,150,cold)*lum+58*sp,mix(178,122,cold)*lum+54*sp,mix(160,112,cold)*lum+52*sp];a=clamp((1.02-Math.abs(v))*r*.55)
+   }
+   // the nail: long, narrow, split
+   const nx=(f-.845)/.0001*0+(x-len*.835)/(len*.215),ny=(y-mid(len*.93)+1.5)/(r0*.47*(1-.34*clamp(nx)));
+   if(nx>0&&nx<1&&Math.abs(ny)<1){
+    const e=Math.min(clamp((1-Math.abs(ny))*r0*.4),clamp((1-nx)*len*.2*.35),clamp(nx*len*.215*.4)),q=.3+.5*clamp(.55-.62*ny)+.09*Math.sin(ny*21)+.12*noise(x*.6,y*3);
+    const gl=Math.exp(-sq((ny+.42)/.17))*.55*(1-nx*.5),N=[(92-34*nx)*q+120*gl,(76-34*nx)*q+112*gl,(58-28*nx)*q+100*gl];
+    col=col?col.map((z,k)=>mix(z,N[k],e)):N;a=Math.max(a,e)
+   }
+   if(col){d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255*a}
+  }
+ }
+ g.putImageData(im,0,0);
+ // the shadow on the board is painted once, together with the finger
+ const o=document.createElement('canvas');o.width=w+60;o.height=H+70;const k=o.getContext('2d');k.shadowColor='rgba(0,0,0,.9)';k.shadowBlur=16;k.shadowOffsetX=9;k.shadowOffsetY=15;k.drawImage(c,20,20);return o
+}
+function gripTick(h,dt){
+ // in one by one, out all together
+ h.hold=h.grip?Math.min(1.6,(h.hold||0)+dt):Math.max(0,Math.min(.9,h.hold||0)-dt*1.5)
+}
+function gripView(h){
+ const c=$('grip'),t=h.hold||0;if(t<=0){if(!c.hidden)c.hidden=true;return}
+ c.hidden=false;if(c.width!==520)c.width=c.height=520;
+ const g=c.getContext('2d'),X=62;g.clearRect(0,0,520,520);
+ for(let i=0;i<4;i++){
+  const u=smooth01((t-i*.2)/.52);if(u<=0)continue;
+  const a=fingerArt[i],tug=h.pull?5+2*Math.sin(h.swing*2.1+i):2*Math.sin(h.swing*3+i*1.7),x=X-(1-u)*(a.width-46)-tug,y=26+i*92+(1-u)*46+[8,0,3,12][i],rot=[-.085,-.02,.045,.13][i]+.02*Math.sin(h.swing*1.3+i);
+  g.save();g.beginPath();g.rect(X-30,0,560,520);g.clip();g.translate(X,y+42);g.rotate(rot);g.translate(-X,-42);
+  g.drawImage(a,x-44,-20);g.restore()
+ }
+ // where they bend round the edge they go into the dark
+ g.globalCompositeOperation='source-atop';const v=g.createLinearGradient(X-30,0,X+54,0);v.addColorStop(0,'rgba(4,3,3,1)');v.addColorStop(.35,'rgba(5,4,4,.72)');v.addColorStop(1,'rgba(5,4,4,0)');g.fillStyle=v;g.fillRect(0,0,520,520);g.globalCompositeOperation='source-over'
+}
 function closetView(){
  const el=$('closet'),h=hide;slit=null;
  $('ui').classList.toggle('inCloset',!!h);
@@ -6853,6 +6998,7 @@ function closetView(){
   const right=.7+7.5*g+22*g*g*g;
   $('leafL').style.transform='translateX('+(-2.1).toFixed(2)+'%) rotateY(-2deg)';
   $('leafR').style.transform='translateX('+(right/1.5).toFixed(2)+'%) rotateY('+(2+22*g).toFixed(2)+'deg)';
+  gripView(h);
   slit=[(46.8+x)/100,(50+right+x)/100];
   const k=closetPoint(h.f,-1),lit=clamp(lightAt(k.x,k.y)*1.5),m=foe||departing,shade=m&&m.visible?1-.62*clamp(1.9-lengthTo(m)):1;
   doors.style.setProperty('--lit',(.1+.9*lit*shade).toFixed(3))
@@ -6894,7 +7040,7 @@ function update(dt){
   scareTime+=dt;
   const d=capturePose(scareTime).distance;
   foe.x=P.x+Math.cos(P.a)*d;foe.y=P.y+Math.sin(P.a)*d;
-  if(scareTime>1.84){loseLife();overlay('lost')}
+  if(scareTime>=CAUGHT){loseLife();overlay('lost')}
   return
  }
  if(hide)closetTick(dt);
@@ -7101,13 +7247,13 @@ function screenMenu(which){
  pane=which;let html='';
  const esc=button('Главное меню','home'),conf=button('Настройки','options'),how=button('Как играть','help');
  const lv='Глава '+pair(curLevel)+'　 /　 '+titles[curLevel-1];
- $('foot').hidden=which!=='menu';$('panels').classList.toggle('dim',which!=='menu');
+ $('foot').hidden=which!=='menu';$('panels').classList.toggle('dim',which!=='menu');$('panels').classList.toggle('taken',which==='lost');
  if(which==='menu')html='<div class="eyebrow">Квартира 47　 /　 03:17</div><h1>ЩИТОК</h1><p class="lead">Лея пропала три дня назад. В 03:17 она написала: «Включи свет».</p>'+(lives<4?livesRow():'')+
   list(primary('Начать игру · 01','first'),button('Выбор главы　<em>открыто '+maxLevel+' / 10</em>','chapters'),how,conf);
  if(which==='pause')html=head(lv,'Пауза')+livesRow()+list(primary('Продолжить','resume'),button('Дневник Марка','log'),how,conf,button('Начать главу заново','retry'),esc);
  if(which==='lost'){
   if(gameOver)html=head(lv,'Квартира забрала тебя')+livesRow(0)+'<p class="copy">Утром соседи слышали, как в сорок седьмой кто-то стучал дважды и голосом Марка звал Лею.</p><p class="copy">Все четыре жизни потеряны. Игра начнётся с первой главы.</p>'+list(primary('Начать сначала · 01','restart'),esc);
-  else html=head(lv,'Он поймал тебя')+livesRow()+'<p class="copy"><b>'+(lives===1?'Осталась последняя жизнь.':'Осталось '+lives+' жизни из 4.')+'</b> '+(hideLoss?'Он услышал твоё сердце. Жми точно в такт ударам: промах стучит громче. А если он видел, как ты прячешься, шкаф не поможет.':trip?'Щиток не выдержал. Убавь свет клавишей Q, пока не истёк отсчёт. Дай сети остыть между нажатиями.':lossBack?'Он догнал тебя уже под лампой. Свет слепит его, только пока ты на него смотришь. Добежав, сразу обернись.':'Доберись до яркой лампы и смотри на него, пока он не начнёт пятиться. Ищи его и у пола, и над головой.')+'</p>'+list(primary('Ещё раз','retry'),button('Другая планировка','new'),esc)
+  else html=head(lv,TAKEN[takenLine]||TAKEN[0])+livesRow()+'<p class="copy"><b>'+(lives===1?'Осталась последняя жизнь.':'Осталось '+lives+' жизни из 4.')+'</b> '+(hideLoss?'Он услышал твоё сердце. Жми точно в такт ударам: промах стучит громче. А если он видел, как ты прячешься, шкаф не поможет.':trip?'Щиток не выдержал. Убавь свет клавишей Q, пока не истёк отсчёт. Дай сети остыть между нажатиями.':lossBack?'Он догнал тебя уже под лампой. Свет слепит его, только пока ты на него смотришь. Добежав, сразу обернись.':'Доберись до яркой лампы и смотри на него, пока он не начнёт пятиться. Ищи его и у пола, и над головой.')+'</p>'+list(primary('Ещё раз','retry'),button('Другая планировка','new'),esc)
  }
  if(which==='log'){
   const page=story[curLevel-1],previous=curLevel>1?'<p class="loglast">'+story[curLevel-2][2]+'</p>':'';
@@ -7125,7 +7271,7 @@ function screenMenu(which){
   '<p class="copy">В темноте взгляд задержит Жильца на пару секунд. Добеги до яркой лампы и <b>сразу обернись</b>: со спины он достанет тебя и под лампой. Удерживай его в поле зрения, пока он не отступит. Два быстрых щелчка резко поднимают нагрузку. При перегрузке сразу жми Q. Если выбило щиток, удерживай E. Запасной предохранитель один.</p><p class="copy"><b>В шкафу</b> можно спрятаться, пока он тебя не видит. Он подойдёт и будет слушать. Успокой сердце: '+(touchMode?'касайся экрана':'жми пробел или кнопку мыши')+' в такт ударам. Промах стучит громче, и он услышит.</p><p class="copy">На всю игру у тебя <b>4 жизни</b>. После четвёртой поимки придётся начать с первой главы.</p>'+navBack;
  if(which==='options'){
   const slider=(name,k,min=0,max=100)=>'<label for="'+k+'">'+name+(k==='fov'?' <span class="warm" id="degrees">'+settings.fov+'°</span>':'')+'</label><input type="range" id="'+k+'" min="'+min+'" max="'+max+'" value="'+settings[k]+'">';
-  html=head('Квартира 47','Настройки')+'<div class="lines">'+slider('Общая громкость','volume')+slider('Свои шаги','steps')+slider('Шаги Жильца','pursuit')+slider('Шорохи вокруг','haunt')+slider('Скример','scare')+slider('Яркость','light')+slider('Угол обзора','fov',64,94)+slider('Чувствительность','sens')+
+  html=head('Квартира 47','Настройки')+'<div class="lines">'+slider('Общая громкость','volume')+slider('Свои шаги','steps')+slider('Шаги Жильца','pursuit')+slider('Шорохи вокруг','haunt')+slider('Звуки поимки','scare')+slider('Яркость','light')+slider('Угол обзора','fov',64,94)+slider('Чувствительность','sens')+
   '<label for="quality">Графика</label><select id="quality">'+['Быстрая','Обычная','Высокая'].map((s,i)=>'<option value="'+i+'" '+(settings.quality===i?'selected':'')+'>'+s+'</option>').join('')+'</select><label for="device">Управление</label><select id="device"><option value="0" '+(touchMode?'':'selected')+'>Компьютер</option><option value="1" '+(touchMode?'selected':'')+'>Телефон</option></select><label for="motion">Покачивание камеры</label><input type="checkbox" id="motion" '+(settings.motion?'checked':'')+'></div>'+
   button('Проверить звук','audio')+'<p class="soundcheck" id="soundStatus" role="status">Щелчок выключателя и шаг. Между действиями тихо.</p>'+'<div class="optlinks">'+button('На весь экран','fs')+'</div>'+navBack
  }
@@ -7360,7 +7506,7 @@ document.addEventListener('pointerlockchange',()=>{
  const previous=locked;locked=document.pointerLockElement===cv;
  if(!locked&&previous&&state==='play')pause()
 });
-cv.addEventListener('mousedown',e=>{if(state==='play'&&!caught){heartPress();drag=true;if(!locked)lockMouse()}});
+cv.addEventListener('mousedown',e=>{if(caught)hurryCapture();if(state==='play'&&!caught){heartPress();drag=true;if(!locked)lockMouse()}});
 addEventListener('mouseup',()=>drag=false);
 addEventListener('mousemove',e=>{
  if(state!=='play'||caught||mapOpen||!(locked||drag))return;
@@ -7390,6 +7536,7 @@ addEventListener('keydown',e=>{
   return
  }
  if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Space','Tab'].includes(k))e.preventDefault();
+ if(caught&&!e.repeat&&['Space','Enter','KeyE','KeyR','Escape'].includes(k))hurryCapture();
  if(e.repeat||caught)return;
  if(listening()&&(k==='Space'||k==='KeyE'||k==='Enter')){heartPress();return}
  keys[k]=true;
@@ -7442,7 +7589,7 @@ function goFull(){
  }catch(e){}
 }
 touchPad.addEventListener('pointerdown',e=>{
- e.preventDefault();unlockSound();
+ e.preventDefault();unlockSound();if(caught)hurryCapture();
  if(state!=='play'||caught)return;
  if(mapOpen){togglePlan();return}
  if(listening()){heartPress();return}
